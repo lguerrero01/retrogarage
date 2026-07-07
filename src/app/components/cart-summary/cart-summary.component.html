@@ -23,7 +23,8 @@
   <div class="p-6">
     <div class="space-y-3 mb-6">
       <div *ngFor="let item of cart"
-           class="flex items-center gap-3 bg-gray-50 rounded-xl p-3 animate-fadeInUp">
+           class="flex items-center gap-3 rounded-xl p-3 animate-fadeInUp transition-colors"
+           [class]="isHeld(item.id) ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-gray-50'">
         <!-- Imagen -->
         <img *ngIf="item.image"
           [src]="item.image"
@@ -43,6 +44,11 @@
           <h4 class="font-semibold text-gray-800 text-sm leading-tight truncate">{{item.name}}</h4>
           <p class="text-[#ed450d] font-bold text-sm">${{(item.price * item.quantity).toFixed(2)}}</p>
           <p class="text-gray-400 text-xs">${{item.price.toFixed(2)}} c/u</p>
+          <button *ngIf="isStaff" type="button" (click)="toggleHold(item.id)"
+                  class="mt-1 inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full transition-colors"
+                  [class]="isHeld(item.id) ? 'bg-amber-400 text-amber-900' : 'bg-gray-200 text-gray-500'">
+            {{ isHeld(item.id) ? '⏸ Retenido' : 'Retener' }}
+          </button>
         </div>
 
         <!-- Controles cantidad -->
@@ -156,7 +162,7 @@
         <button
           type="submit"
           class="flex-1 min-w-0 bg-[#ed450d] hover:bg-[#ed450d]/90 text-white py-3 px-2 rounded-lg font-bold text-sm sm:text-base transition-colors leading-tight">
-          Confirmar Pedido
+          {{ held.size > 0 ? 'Enviar ' + sendCount + ' (retener ' + held.size + ')' : 'Confirmar Pedido' }}
         </button>
       </div>
     </form>

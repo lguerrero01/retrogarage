@@ -201,13 +201,23 @@ export class AppService {
     this.updateCartStorage([]);
   }
 
-  createOrder(customer: Customer, session?: { sessionId: string; tableId: string } | null): Promise<Order | null> {
-    const items = this.cartSubject.value;
+  createOrder(
+    customer: Customer,
+    session?: { sessionId: string; tableId: string } | null,
+    opts?: { items?: CartItem[]; remaining?: CartItem[] }
+  ): Promise<Order | null> {
+    // opts.items permite enviar solo una parte del carrito (botón "retener");
+    // opts.remaining son los ítems retenidos que quedan en el carrito.
+    const items = opts?.items ?? this.cartSubject.value;
     if (!items.length) return Promise.resolve(null);
     const waiterId = this.authService.getCurrentUser()?.id ?? '';
     return this.orderService.createOrder(items, customer, waiterId, session)
       .then(order => {
-        this.clearCart();
+        if (opts?.remaining && opts.remaining.length) {
+          this.updateCartStorage(opts.remaining);
+        } else {
+          this.clearCart();
+        }
         this.notificationService.notifyNewOrder(order.id, customer.name);
         // Push a todos los chefs/admins (incluso con la app cerrada)
         this.pushService.sendToChefs(order.id, customer.name);

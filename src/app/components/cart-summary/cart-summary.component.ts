@@ -35,6 +35,7 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
   isAuthenticated = false;
   openState: OpenState = { open: true, label: '' };
   activeSession: ActiveSessionContext | null = null;
+  held = new Set<string>();
   private pendingSessionNav: string | null = null;
   customer: Customer = {
     name: '',
@@ -87,6 +88,23 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
     return this.authService.isCustomer();
   }
 
+  get isStaff(): boolean {
+    return this.authService.isStaff();
+  }
+
+  toggleHold(itemId: string) {
+    if (this.held.has(itemId)) this.held.delete(itemId);
+    else this.held.add(itemId);
+  }
+
+  isHeld(itemId: string): boolean {
+    return this.held.has(itemId);
+  }
+
+  get sendCount(): number {
+    return this.cart.filter(i => !this.held.has(i.id)).reduce((n, i) => n + i.quantity, 0);
+  }
+
   proceedToCheckout() {
     if (!this.isAuthenticated) {
       this.toast.warning('Inicia sesión o crea tu cuenta para pedir');
@@ -135,6 +153,15 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
     // En pedido de mesa el teléfono no es obligatorio
     if (!this.customer.name || (!this.activeSession && !this.customer.phone)) return;
 
+    // Retener: enviar solo los ítems no retenidos; el resto queda en el carrito
+    const sendItems = this.cart.filter(i => !this.held.has(i.id));
+    const remaining = this.cart.filter(i => this.held.has(i.id));
+    if (!sendItems.length) {
+      this.toast.warning('Todos los ítems están retenidos. Libera al menos uno para enviar.');
+      return;
+    }
+    const partial = remaining.length > 0;
+
     const session = this.activeSession;
     const customerSnapshot = this.customer;
     this.customer = { name: '', phone: '', table: '', notes: '' };
@@ -142,16 +169,23 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
 
     const order = await this.appService.createOrder(
       customerSnapshot,
-      session ? { sessionId: session.sessionId, tableId: session.tableId } : null
+      session ? { sessionId: session.sessionId, tableId: session.tableId } : null,
+      partial ? { items: sendItems, remaining } : undefined
     );
     if (!order) {
       this.toast.error('No se pudo enviar el pedido');
       return;
     }
-    this.toast.success(session ? `Pedido enviado · ${session.tableLabel}` : 'Pedido enviado a cocina');
+    this.held.clear();
+    this.toast.success(
+      partial
+        ? `Ronda enviada · ${remaining.length} ítem(s) retenidos`
+        : (session ? `Pedido enviado · ${session.tableLabel}` : 'Pedido enviado a cocina')
+    );
 
-    // Tras enviar la ronda, volver a la cuenta de la mesa
-    if (session) {
+    // Envío completo con mesa: cerrar el modo pedido y volver a la cuenta.
+    // Envío parcial: se mantiene la sesión activa para enviar los retenidos luego.
+    if (session && !partial) {
       this.sessionService.clearActive();
       this.pendingSessionNav = session.sessionId;
     }
