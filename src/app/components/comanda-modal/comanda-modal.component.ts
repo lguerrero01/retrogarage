@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule, Printer, X, ChefHat } from 'lucide-angular';
-import { Order } from '../../models/types';
+import { Order, CartItem } from '../../models/types';
 import { KitchenComandaService } from '../../services/kitchen-comanda.service';
 
 @Component({
@@ -72,20 +72,24 @@ import { KitchenComandaService } from '../../services/kitchen-comanda.service';
             </div>
             <div class="border-t border-dashed border-black my-2"></div>
 
-            <div *ngFor="let item of order.items" class="my-2">
-              <div class="flex items-start">
-                <span class="font-bold text-sm w-8 flex-shrink-0">{{ item.quantity }}x</span>
-                <span class="font-bold text-sm uppercase break-words">{{ item.name }}</span>
+            <ng-container *ngFor="let group of stations()">
+              <div *ngIf="stations().length > 1"
+                   class="font-bold text-xs mt-2 mb-1">» {{ group.station }}</div>
+              <div *ngFor="let item of group.items" class="my-2">
+                <div class="flex items-start">
+                  <span class="font-bold text-sm w-8 flex-shrink-0">{{ item.quantity }}x</span>
+                  <span class="font-bold text-sm uppercase break-words">{{ item.name }}</span>
+                </div>
+                <div *ngIf="item.selectedIngredients?.length"
+                     class="text-[11px] italic ml-8">
+                  + {{ item.selectedIngredients?.join(', ') }}
+                </div>
+                <div *ngIf="item.removedIngredients?.length"
+                     class="text-[11px] italic ml-8 line-through">
+                  SIN: {{ item.removedIngredients?.join(', ') }}
+                </div>
               </div>
-              <div *ngIf="item.selectedIngredients?.length"
-                   class="text-[11px] italic ml-8">
-                + {{ item.selectedIngredients?.join(', ') }}
-              </div>
-              <div *ngIf="item.removedIngredients?.length"
-                   class="text-[11px] italic ml-8 line-through">
-                SIN: {{ item.removedIngredients?.join(', ') }}
-              </div>
-            </div>
+            </ng-container>
 
             <ng-container *ngIf="order.customer.notes">
               <div class="border-t border-dashed border-black my-2"></div>
@@ -102,19 +106,28 @@ import { KitchenComandaService } from '../../services/kitchen-comanda.service';
           </div>
         </div>
 
-        <div class="flex gap-2 p-4 border-t bg-white">
-          <button (click)="close.emit()"
-                  class="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-700
-                         font-medium text-sm hover:bg-gray-50 transition-colors">
-            Cerrar
-          </button>
-          <button (click)="print()"
-                  class="flex-1 py-2.5 rounded-xl bg-[#ed450d] hover:bg-[#ed450d]/90
+        <div class="p-4 border-t bg-white space-y-2">
+          <button *ngIf="stations().length > 1" (click)="printByStation()"
+                  class="w-full py-2.5 rounded-xl bg-[#2a23b8] hover:bg-[#2a23b8]/90
                          text-white font-bold text-sm transition-colors
                          flex items-center justify-center space-x-2">
             <lucide-icon [img]="Printer" class="h-4 w-4"></lucide-icon>
-            <span>Imprimir / PDF</span>
+            <span>Imprimir por estación ({{ stations().length }})</span>
           </button>
+          <div class="flex gap-2">
+            <button (click)="close.emit()"
+                    class="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-700
+                           font-medium text-sm hover:bg-gray-50 transition-colors">
+              Cerrar
+            </button>
+            <button (click)="print()"
+                    class="flex-1 py-2.5 rounded-xl bg-[#ed450d] hover:bg-[#ed450d]/90
+                           text-white font-bold text-sm transition-colors
+                           flex items-center justify-center space-x-2">
+              <lucide-icon [img]="Printer" class="h-4 w-4"></lucide-icon>
+              <span>Imprimir todo</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -145,6 +158,16 @@ export class ComandaModalComponent {
   print() {
     if (!this.order) return;
     this.comandaService.printComanda(this.order);
+  }
+
+  printByStation() {
+    if (!this.order) return;
+    this.comandaService.printByStation(this.order);
+  }
+
+  stations(): { station: string; items: CartItem[] }[] {
+    if (!this.order) return [];
+    return this.comandaService.groupByStation(this.order.items);
   }
 
   totalUnits(): number {
