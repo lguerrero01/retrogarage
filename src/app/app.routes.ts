@@ -7,6 +7,7 @@ import { InventoryViewComponent } from './components/inventory/inventory-view.co
 import { AccountViewComponent } from './components/account/account-view.component';
 import { MyOrdersViewComponent } from './components/my-orders/my-orders-view.component';
 import { PaymentApprovalViewComponent } from './components/payment-approval/payment-approval-view.component';
+import { TablesMapComponent } from './components/tables/tables-map.component';
 import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
@@ -22,6 +23,12 @@ export const routes: Routes = [
   {
     path: 'orders',
     component: WaiterOrdersViewComponent,
+    canActivate: [authGuard],
+    data: { requiredRole: 'staff' }
+  },
+  {
+    path: 'mesas',
+    component: TablesMapComponent,
     canActivate: [authGuard],
     data: { requiredRole: 'staff' }
   },

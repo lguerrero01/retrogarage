@@ -108,6 +108,26 @@ export interface AuthState {
   idToken?: string | null;
 }
 
+// ── Mapa de mesas (Fase 1a) ─────────────────────────────────
+export type TableStatus = 'free' | 'occupied' | 'bill' | 'dirty';
+export type TableShape = 'square' | 'round' | 'rect';
+
+export interface RestaurantTable {
+  id: string;
+  label: string;
+  zone: string;
+  capacity: number;
+  posX: number;
+  posY: number;
+  shape: TableShape;
+  status: TableStatus;
+  mergedInto: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export type InventoryMovementType = 'entrada' | 'salida' | 'ajuste';
 
 export interface InventoryItem {

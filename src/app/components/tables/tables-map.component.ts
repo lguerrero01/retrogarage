@@ -1,0 +1,244 @@
+import { Component, OnInit, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
+import { LucideAngularModule, Plus, X, Users, Pencil, Trash2, LayoutGrid } from 'lucide-angular';
+import { TableService } from '../../services/table.service';
+import { AuthService } from '../../services/auth.service';
+import { ToastService } from '../../services/toast.service';
+import { RestaurantTable, TableStatus } from '../../models/types';
+
+interface StatusMeta {
+  value: TableStatus;
+  label: string;
+  dot: string;      // color del punto/leyenda
+  tile: string;     // clases de la tarjeta de mesa
+  ring: string;     // color de acento
+}
+
+@Component({
+  selector: 'app-tables-map',
+  standalone: true,
+  imports: [CommonModule, FormsModule, LucideAngularModule],
+  template: `
+    <div class="max-w-5xl mx-auto px-4 pt-4 pb-28">
+
+      <!-- Encabezado -->
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-2">
+          <lucide-icon [img]="LayoutGrid" class="h-6 w-6 text-[#2a23b8]"></lucide-icon>
+          <h1 class="text-xl font-black text-gray-900">Mapa de Mesas</h1>
+        </div>
+        <button *ngIf="isAdmin" (click)="openCreate()"
+                class="flex items-center gap-1.5 bg-[#2a23b8] text-white text-sm font-bold px-3 py-2 rounded-xl press-effect">
+          <lucide-icon [img]="Plus" class="h-4 w-4"></lucide-icon>
+          Mesa
+        </button>
+      </div>
+
+      <!-- Leyenda -->
+      <div class="flex flex-wrap gap-x-4 gap-y-2 mb-5 text-xs font-semibold text-gray-600">
+        <div *ngFor="let s of statuses" class="flex items-center gap-1.5">
+          <span class="h-3 w-3 rounded-full" [class]="s.dot"></span>{{ s.label }}
+        </div>
+      </div>
+
+      <!-- Cargando -->
+      <div *ngIf="!loaded" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+        <div *ngFor="let n of [1,2,3,4,5,6]" class="h-28 rounded-2xl bg-gray-100 animate-pulse"></div>
+      </div>
+
+      <!-- Sin mesas -->
+      <div *ngIf="loaded && tables.length === 0" class="text-center py-16 text-gray-400">
+        <lucide-icon [img]="LayoutGrid" class="h-10 w-10 mx-auto mb-3 opacity-40"></lucide-icon>
+        <p class="font-semibold">No hay mesas configuradas</p>
+        <p *ngIf="isAdmin" class="text-sm mt-1">Toca “Mesa” para agregar la primera.</p>
+      </div>
+
+      <!-- Grilla de mesas -->
+      <div *ngIf="loaded && tables.length > 0"
+           class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+        <button *ngFor="let t of tables" (click)="openTable(t)"
+                class="relative h-28 rounded-2xl border-2 press-effect flex flex-col items-center justify-center gap-1 transition-colors"
+                [class]="meta(t.status).tile">
+          <span class="absolute top-2 right-2 h-2.5 w-2.5 rounded-full" [class]="meta(t.status).dot"></span>
+          <span class="text-lg font-black leading-none">{{ t.label }}</span>
+          <span class="flex items-center gap-1 text-xs font-semibold opacity-80">
+            <lucide-icon [img]="Users" class="h-3.5 w-3.5"></lucide-icon>{{ t.capacity }}
+          </span>
+          <span class="text-[11px] font-bold uppercase tracking-wide">{{ meta(t.status).label }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Hoja de acciones de mesa -->
+    <div *ngIf="selected" (click)="selected = null"
+         class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div (click)="$event.stopPropagation()"
+           class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slideUp">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-black text-gray-900">{{ selected.label }}</h2>
+            <p class="text-xs text-gray-500 font-medium">
+              {{ selected.zone || 'Salón' }} · {{ selected.capacity }} personas
+            </p>
+          </div>
+          <button (click)="selected = null" class="text-gray-400 press-effect">
+            <lucide-icon [img]="X" class="h-6 w-6"></lucide-icon>
+          </button>
+        </div>
+
+        <p class="text-xs font-bold text-gray-500 uppercase mb-2">Cambiar estado</p>
+        <div class="grid grid-cols-2 gap-2 mb-4">
+          <button *ngFor="let s of statuses" (click)="changeStatus(s.value)"
+                  class="flex items-center gap-2 px-3 py-3 rounded-xl border-2 press-effect text-sm font-bold"
+                  [class]="selected.status === s.value ? s.tile + ' ' + s.ring : 'border-gray-100 text-gray-700'">
+            <span class="h-3 w-3 rounded-full" [class]="s.dot"></span>{{ s.label }}
+          </button>
+        </div>
+
+        <div *ngIf="isAdmin" class="flex gap-2 pt-2 border-t border-gray-100">
+          <button (click)="openEdit(selected)"
+                  class="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-sm font-bold press-effect">
+            <lucide-icon [img]="Pencil" class="h-4 w-4"></lucide-icon>Editar
+          </button>
+          <button (click)="removeTable(selected)"
+                  class="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-red-50 text-red-600 text-sm font-bold press-effect">
+            <lucide-icon [img]="Trash2" class="h-4 w-4"></lucide-icon>Eliminar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal crear/editar mesa (admin) -->
+    <div *ngIf="editing" (click)="editing = null"
+         class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div (click)="$event.stopPropagation()"
+           class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slideUp">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-black text-gray-900">{{ editing.id ? 'Editar mesa' : 'Nueva mesa' }}</h2>
+          <button (click)="editing = null" class="text-gray-400 press-effect">
+            <lucide-icon [img]="X" class="h-6 w-6"></lucide-icon>
+          </button>
+        </div>
+
+        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Nombre / Número</label>
+        <input [(ngModel)]="editing.label" placeholder="Mesa 1"
+               class="w-full mb-3 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+
+        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Zona</label>
+        <input [(ngModel)]="editing.zone" placeholder="Salón / Terraza / Barra"
+               class="w-full mb-3 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+
+        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Capacidad</label>
+        <input type="number" min="1" [(ngModel)]="editing.capacity"
+               class="w-full mb-5 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+
+        <button (click)="saveTable()" [disabled]="!editing.label?.trim() || saving"
+                class="w-full py-3 rounded-xl bg-[#2a23b8] text-white font-bold press-effect disabled:opacity-50">
+          {{ saving ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </div>
+    </div>
+  `
+})
+export class TablesMapComponent implements OnInit, OnDestroy {
+  Plus = Plus; X = X; Users = Users; Pencil = Pencil; Trash2 = Trash2; LayoutGrid = LayoutGrid;
+
+  tables: RestaurantTable[] = [];
+  loaded = false;
+  isAdmin = false;
+  selected: RestaurantTable | null = null;
+  editing: Partial<RestaurantTable> | null = null;
+  saving = false;
+
+  readonly statuses: StatusMeta[] = [
+    { value: 'free',     label: 'Libre',    dot: 'bg-emerald-500', tile: 'bg-emerald-50 border-emerald-200 text-emerald-700', ring: 'ring-2 ring-emerald-300' },
+    { value: 'occupied', label: 'Ocupada',  dot: 'bg-red-500',     tile: 'bg-red-50 border-red-200 text-red-700',             ring: 'ring-2 ring-red-300' },
+    { value: 'bill',     label: 'Cuenta',   dot: 'bg-amber-400',   tile: 'bg-amber-50 border-amber-200 text-amber-700',       ring: 'ring-2 ring-amber-300' },
+    { value: 'dirty',    label: 'Por limpiar', dot: 'bg-gray-400', tile: 'bg-gray-100 border-gray-300 text-gray-600',         ring: 'ring-2 ring-gray-300' }
+  ];
+
+  private subs: Subscription[] = [];
+
+  constructor(
+    private tableService: TableService,
+    private auth: AuthService,
+    private toast: ToastService
+  ) {}
+
+  ngOnInit() {
+    this.isAdmin = this.auth.canAccessAdmin();
+    this.tableService.start();
+    this.subs.push(this.tableService.tables$.subscribe(t => (this.tables = t)));
+    this.subs.push(this.tableService.loaded$.subscribe(l => (this.loaded = l)));
+  }
+
+  ngOnDestroy() {
+    this.subs.forEach(s => s.unsubscribe());
+  }
+
+  meta(status: TableStatus): StatusMeta {
+    return this.statuses.find(s => s.value === status) ?? this.statuses[0];
+  }
+
+  openTable(t: RestaurantTable) {
+    this.selected = t;
+  }
+
+  async changeStatus(status: TableStatus) {
+    if (!this.selected) return;
+    const id = this.selected.id;
+    try {
+      await this.tableService.setStatus(id, status);
+      this.selected = null;
+    } catch {
+      this.toast.error('No se pudo cambiar el estado de la mesa');
+    }
+  }
+
+  openCreate() {
+    this.editing = { label: '', zone: 'Salón', capacity: 4 };
+  }
+
+  openEdit(t: RestaurantTable) {
+    this.selected = null;
+    this.editing = { id: t.id, label: t.label, zone: t.zone, capacity: t.capacity };
+  }
+
+  async saveTable() {
+    if (!this.editing || !this.editing.label?.trim()) return;
+    this.saving = true;
+    try {
+      if (this.editing.id) {
+        await this.tableService.updateTable(this.editing.id, {
+          label: this.editing.label.trim(),
+          zone: this.editing.zone ?? '',
+          capacity: Number(this.editing.capacity) || 1
+        });
+      } else {
+        await this.tableService.createTable({
+          label: this.editing.label.trim(),
+          zone: this.editing.zone ?? '',
+          capacity: Number(this.editing.capacity) || 1
+        });
+      }
+      this.editing = null;
+      this.toast.success('Mesa guardada');
+    } catch {
+      this.toast.error('No se pudo guardar la mesa');
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  async removeTable(t: RestaurantTable) {
+    try {
+      await this.tableService.deactivateTable(t.id);
+      this.selected = null;
+      this.toast.success('Mesa eliminada');
+    } catch {
+      this.toast.error('No se pudo eliminar la mesa');
+    }
+  }
+}

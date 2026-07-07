@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { Subscription } from 'rxjs';
-import { LucideAngularModule, UtensilsCrossed, ShoppingCart, ChefHat, Settings, ClipboardList, Boxes, User } from 'lucide-angular';
+import { LucideAngularModule, UtensilsCrossed, ShoppingCart, ChefHat, Settings, ClipboardList, Boxes, User, LayoutGrid } from 'lucide-angular';
 import { AppService } from '../../services/app.service';
 import { AuthService } from '../../services/auth.service';
 
@@ -51,6 +51,14 @@ interface Tab {
             </span>
           </div>
           <span class="text-[10px] font-semibold tracking-wide">Carrito</span>
+        </button>
+
+        <!-- Mesas (staff) -->
+        <button *ngIf="canTables" (click)="go('/mesas')"
+                class="flex flex-col items-center justify-center gap-1 flex-1 py-2 rounded-xl press-effect transition-colors"
+                [class]="isTabActive('mesas') ? 'text-[#2a23b8]' : 'text-gray-400'">
+          <lucide-icon [img]="LayoutGrid" class="h-5 w-5"></lucide-icon>
+          <span class="text-[10px] font-semibold tracking-wide">Mesas</span>
         </button>
 
         <!-- Mis Pedidos (solo meseros: autenticados sin acceso a cocina) -->
@@ -113,6 +121,7 @@ export class BottomNavComponent implements OnInit, OnDestroy {
   ClipboardList = ClipboardList;
   Boxes = Boxes;
   User = User;
+  LayoutGrid = LayoutGrid;
 
   currentUrl = '/menu';
   cartCount = 0;
@@ -121,6 +130,7 @@ export class BottomNavComponent implements OnInit, OnDestroy {
   canAdmin = false;
   canOrders = false;
   canInventory = false;
+  canTables = false;
   isCustomer = false;
 
   private subs: Subscription[] = [];
@@ -155,6 +165,7 @@ export class BottomNavComponent implements OnInit, OnDestroy {
         this.canKitchen = this.authService.canAccessKitchen();
         this.canAdmin = this.authService.canAccessAdmin();
         this.canInventory = this.authService.canAccessKitchen();
+        this.canTables = state.isAuthenticated && this.authService.isStaff();
         this.isCustomer = this.authService.isCustomer();
         // Mis Pedidos (mesero): staff autenticado sin acceso a cocina
         this.canOrders = state.isAuthenticated && this.authService.isStaff() && !this.canKitchen;
@@ -184,11 +195,12 @@ export class BottomNavComponent implements OnInit, OnDestroy {
     }
   }
 
-  isTabActive(tab: 'menu' | 'cart' | 'orders' | 'inventario' | 'kitchen' | 'admin' | 'misped' | 'cuenta'): boolean {
+  isTabActive(tab: 'menu' | 'cart' | 'mesas' | 'orders' | 'inventario' | 'kitchen' | 'admin' | 'misped' | 'cuenta'): boolean {
     const onMenu = this.currentUrl.startsWith('/menu');
     switch (tab) {
       case 'cart':       return onMenu && this.cartIsOpen;
       case 'menu':       return onMenu && !this.cartIsOpen;
+      case 'mesas':      return this.currentUrl.startsWith('/mesas');
       case 'orders':     return this.currentUrl.startsWith('/orders');
       case 'inventario': return this.currentUrl.startsWith('/inventario');
       case 'kitchen':    return this.currentUrl.startsWith('/kitchen');
@@ -199,8 +211,9 @@ export class BottomNavComponent implements OnInit, OnDestroy {
   }
 
   /** Tabs visibles en orden, según rol/estado (debe coincidir con el template) */
-  private get visibleTabs(): Array<'menu' | 'cart' | 'orders' | 'inventario' | 'kitchen' | 'admin' | 'misped' | 'cuenta'> {
-    const tabs: Array<'menu' | 'cart' | 'orders' | 'inventario' | 'kitchen' | 'admin' | 'misped' | 'cuenta'> = ['menu', 'cart'];
+  private get visibleTabs(): Array<'menu' | 'cart' | 'mesas' | 'orders' | 'inventario' | 'kitchen' | 'admin' | 'misped' | 'cuenta'> {
+    const tabs: Array<'menu' | 'cart' | 'mesas' | 'orders' | 'inventario' | 'kitchen' | 'admin' | 'misped' | 'cuenta'> = ['menu', 'cart'];
+    if (this.canTables) tabs.push('mesas');
     if (this.canOrders) tabs.push('orders');
     if (this.canInventory) tabs.push('inventario');
     if (this.canKitchen) tabs.push('kitchen');
