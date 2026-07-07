@@ -1,15 +1,17 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { LucideAngularModule, X, Plus, Minus, ShoppingBag, LogIn } from 'lucide-angular';
 import { AppService } from '../../services/app.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
+import { SessionService } from '../../services/session.service';
 import { RestaurantConfigService, OpenState } from '../../services/restaurant-config.service';
 import { CustomerCheckoutComponent } from '../customer-checkout/customer-checkout.component';
 import { ComandaModalComponent } from '../comanda-modal/comanda-modal.component';
-import { CartItem, Customer, Order } from '../../models/types';
+import { CartItem, Customer, Order, ActiveSessionContext } from '../../models/types';
 
 @Component({
   selector: 'app-cart-summary',
@@ -32,6 +34,8 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
   lastOrder: Order | null = null;
   isAuthenticated = false;
   openState: OpenState = { open: true, label: '' };
+  activeSession: ActiveSessionContext | null = null;
+  private pendingSessionNav: string | null = null;
   customer: Customer = {
     name: '',
     phone: '',
@@ -45,7 +49,9 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
     private appService: AppService,
     private authService: AuthService,
     private toast: ToastService,
+    private sessionService: SessionService,
     private configService: RestaurantConfigService,
+    private router: Router,
   ) {}
 
   ngOnInit() {
@@ -62,6 +68,9 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
     );
     this.subs.push(
       this.configService.openState$.subscribe(s => (this.openState = s))
+    );
+    this.subs.push(
+      this.sessionService.active$.subscribe(a => (this.activeSession = a))
     );
   }
 
@@ -92,7 +101,18 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
       this.showCustomerCheckout = true;
       return;
     }
+    // Pedido en mesa: prellenar con datos de la cuenta abierta
+    if (this.activeSession) {
+      this.customer.table = this.activeSession.tableLabel;
+      if (!this.customer.name) this.customer.name = this.activeSession.customerName || this.activeSession.tableLabel;
+    }
     this.showCheckout = true;
+  }
+
+  /** Cancela el modo "tomar pedido en mesa" sin cerrar la cuenta. */
+  cancelSessionOrder() {
+    this.sessionService.clearActive();
+    this.toast.info('Saliste del pedido en mesa');
   }
 
   updateQuantity(itemId: string, quantity: number) {
@@ -112,28 +132,51 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
       this.toast.warning(this.openState.label || 'El local está cerrado en este momento');
       return;
     }
-    if (!this.customer.name || !this.customer.phone) return;
+    // En pedido de mesa el teléfono no es obligatorio
+    if (!this.customer.name || (!this.activeSession && !this.customer.phone)) return;
 
+    const session = this.activeSession;
     const customerSnapshot = this.customer;
     this.customer = { name: '', phone: '', table: '', notes: '' };
     this.showCheckout = false;
 
-    const order = await this.appService.createOrder(customerSnapshot);
+    const order = await this.appService.createOrder(
+      customerSnapshot,
+      session ? { sessionId: session.sessionId, tableId: session.tableId } : null
+    );
     if (!order) {
       this.toast.error('No se pudo enviar el pedido');
       return;
     }
-    this.toast.success('Pedido enviado a cocina');
+    this.toast.success(session ? `Pedido enviado · ${session.tableLabel}` : 'Pedido enviado a cocina');
+
+    // Tras enviar la ronda, volver a la cuenta de la mesa
+    if (session) {
+      this.sessionService.clearActive();
+      this.pendingSessionNav = session.sessionId;
+    }
 
     // Para staff (mesero/admin) abrir la comanda de inmediato
     if (this.authService.isStaff()) {
       this.lastOrder = order;
       this.showComanda = true;
+    } else {
+      this.navigateAfterOrder();
     }
   }
 
   closeComanda() {
     this.showComanda = false;
     this.lastOrder = null;
+    this.navigateAfterOrder();
+  }
+
+  private navigateAfterOrder() {
+    if (this.pendingSessionNav) {
+      const id = this.pendingSessionNav;
+      this.pendingSessionNav = null;
+      this.appService.setCartOpen(false);
+      this.router.navigate(['/mesas/cuenta', id]);
+    }
   }
 }

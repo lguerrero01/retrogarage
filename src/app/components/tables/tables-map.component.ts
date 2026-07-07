@@ -1,19 +1,22 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { LucideAngularModule, Plus, X, Users, Pencil, Trash2, LayoutGrid } from 'lucide-angular';
+import { LucideAngularModule, Plus, X, Users, Pencil, Trash2, LayoutGrid, Receipt, ChefHat } from 'lucide-angular';
 import { TableService } from '../../services/table.service';
+import { SessionService } from '../../services/session.service';
+import { AppService } from '../../services/app.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
-import { RestaurantTable, TableStatus } from '../../models/types';
+import { RestaurantTable, TableStatus, TableSession, Order } from '../../models/types';
 
 interface StatusMeta {
   value: TableStatus;
   label: string;
-  dot: string;      // color del punto/leyenda
-  tile: string;     // clases de la tarjeta de mesa
-  ring: string;     // color de acento
+  dot: string;
+  tile: string;
+  ring: string;
 }
 
 @Component({
@@ -55,7 +58,7 @@ interface StatusMeta {
         <p *ngIf="isAdmin" class="text-sm mt-1">Toca “Mesa” para agregar la primera.</p>
       </div>
 
-      <!-- Grilla de mesas -->
+      <!-- Grilla -->
       <div *ngIf="loaded && tables.length > 0"
            class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
         <button *ngFor="let t of tables" (click)="openTable(t)"
@@ -66,13 +69,16 @@ interface StatusMeta {
           <span class="flex items-center gap-1 text-xs font-semibold opacity-80">
             <lucide-icon [img]="Users" class="h-3.5 w-3.5"></lucide-icon>{{ t.capacity }}
           </span>
-          <span class="text-[11px] font-bold uppercase tracking-wide">{{ meta(t.status).label }}</span>
+          <span *ngIf="!sessionFor(t)" class="text-[11px] font-bold uppercase tracking-wide">{{ meta(t.status).label }}</span>
+          <span *ngIf="sessionFor(t) as sess" class="text-[13px] font-black">
+            \${{ liveTotal(sess.id).toFixed(2) }}
+          </span>
         </button>
       </div>
     </div>
 
-    <!-- Hoja de acciones de mesa -->
-    <div *ngIf="selected" (click)="selected = null"
+    <!-- Hoja de acciones -->
+    <div *ngIf="selected" (click)="closeSheet()"
          class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div (click)="$event.stopPropagation()"
            class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slideUp">
@@ -83,20 +89,75 @@ interface StatusMeta {
               {{ selected.zone || 'Salón' }} · {{ selected.capacity }} personas
             </p>
           </div>
-          <button (click)="selected = null" class="text-gray-400 press-effect">
+          <button (click)="closeSheet()" class="text-gray-400 press-effect">
             <lucide-icon [img]="X" class="h-6 w-6"></lucide-icon>
           </button>
         </div>
 
-        <p class="text-xs font-bold text-gray-500 uppercase mb-2">Cambiar estado</p>
-        <div class="grid grid-cols-2 gap-2 mb-4">
-          <button *ngFor="let s of statuses" (click)="changeStatus(s.value)"
-                  class="flex items-center gap-2 px-3 py-3 rounded-xl border-2 press-effect text-sm font-bold"
-                  [class]="selected.status === s.value ? s.tile + ' ' + s.ring : 'border-gray-100 text-gray-700'">
-            <span class="h-3 w-3 rounded-full" [class]="s.dot"></span>{{ s.label }}
-          </button>
-        </div>
+        <!-- CON SESIÓN: ver cuenta -->
+        <ng-container *ngIf="sessionFor(selected) as sess">
+          <div class="bg-gray-50 rounded-2xl p-4 mb-4">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold text-gray-500 uppercase">Cuenta abierta</span>
+              <span class="text-xs font-semibold" [class]="sess.status === 'bill' ? 'text-amber-600' : 'text-red-600'">
+                {{ sess.status === 'bill' ? 'Esperando cuenta' : 'En curso' }}
+              </span>
+            </div>
+            <div class="flex items-baseline justify-between">
+              <span class="text-sm font-semibold text-gray-700">{{ sess.customerName || 'Sin nombre' }} · {{ sess.guestCount }} pers.</span>
+              <span class="text-2xl font-black text-[#ed450d]">\${{ liveTotal(sess.id).toFixed(2) }}</span>
+            </div>
+          </div>
 
+          <button (click)="goToSession(sess)"
+                  class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#2a23b8] text-white font-bold press-effect mb-2">
+            <lucide-icon [img]="Receipt" class="h-5 w-5"></lucide-icon>Ver cuenta / Agregar pedido
+          </button>
+        </ng-container>
+
+        <!-- LIBRE: abrir mesa -->
+        <ng-container *ngIf="selected.status === 'free' && !sessionFor(selected)">
+          <p class="text-xs font-bold text-gray-500 uppercase mb-2">Abrir mesa</p>
+          <div class="flex gap-2 mb-2">
+            <div class="flex-1">
+              <label class="block text-[11px] font-semibold text-gray-500 mb-1">Comensales</label>
+              <input type="number" min="1" [(ngModel)]="openGuests"
+                     class="w-full px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+            </div>
+            <div class="flex-[2]">
+              <label class="block text-[11px] font-semibold text-gray-500 mb-1">Cliente (opcional)</label>
+              <input [(ngModel)]="openName" placeholder="Nombre"
+                     class="w-full px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+            </div>
+          </div>
+          <button (click)="openSessionFlow()" [disabled]="working"
+                  class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#ed450d] text-white font-bold press-effect disabled:opacity-50 mb-2">
+            <lucide-icon [img]="ChefHat" class="h-5 w-5"></lucide-icon>
+            {{ working ? 'Abriendo…' : 'Abrir y tomar pedido' }}
+          </button>
+        </ng-container>
+
+        <!-- SUCIA: liberar -->
+        <ng-container *ngIf="selected.status === 'dirty'">
+          <button (click)="changeStatus('free')"
+                  class="w-full py-3 rounded-xl bg-emerald-500 text-white font-bold press-effect mb-2">
+            Marcar como libre
+          </button>
+        </ng-container>
+
+        <!-- Estado manual (staff) -->
+        <details class="mb-2">
+          <summary class="text-xs font-bold text-gray-400 uppercase cursor-pointer py-1">Estado manual</summary>
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <button *ngFor="let s of statuses" (click)="changeStatus(s.value)"
+                    class="flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 press-effect text-sm font-bold"
+                    [class]="selected.status === s.value ? s.tile + ' ' + s.ring : 'border-gray-100 text-gray-700'">
+              <span class="h-3 w-3 rounded-full" [class]="s.dot"></span>{{ s.label }}
+            </button>
+          </div>
+        </details>
+
+        <!-- Admin: editar / eliminar -->
         <div *ngIf="isAdmin" class="flex gap-2 pt-2 border-t border-gray-100">
           <button (click)="openEdit(selected)"
                   class="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-sm font-bold press-effect">
@@ -110,7 +171,7 @@ interface StatusMeta {
       </div>
     </div>
 
-    <!-- Modal crear/editar mesa (admin) -->
+    <!-- Modal crear/editar mesa -->
     <div *ngIf="editing" (click)="editing = null"
          class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div (click)="$event.stopPropagation()"
@@ -143,35 +204,48 @@ interface StatusMeta {
   `
 })
 export class TablesMapComponent implements OnInit, OnDestroy {
-  Plus = Plus; X = X; Users = Users; Pencil = Pencil; Trash2 = Trash2; LayoutGrid = LayoutGrid;
+  Plus = Plus; X = X; Users = Users; Pencil = Pencil; Trash2 = Trash2;
+  LayoutGrid = LayoutGrid; Receipt = Receipt; ChefHat = ChefHat;
 
   tables: RestaurantTable[] = [];
+  sessions: TableSession[] = [];
+  orders: Order[] = [];
   loaded = false;
   isAdmin = false;
   selected: RestaurantTable | null = null;
   editing: Partial<RestaurantTable> | null = null;
   saving = false;
+  working = false;
+
+  openGuests = 2;
+  openName = '';
 
   readonly statuses: StatusMeta[] = [
-    { value: 'free',     label: 'Libre',    dot: 'bg-emerald-500', tile: 'bg-emerald-50 border-emerald-200 text-emerald-700', ring: 'ring-2 ring-emerald-300' },
-    { value: 'occupied', label: 'Ocupada',  dot: 'bg-red-500',     tile: 'bg-red-50 border-red-200 text-red-700',             ring: 'ring-2 ring-red-300' },
-    { value: 'bill',     label: 'Cuenta',   dot: 'bg-amber-400',   tile: 'bg-amber-50 border-amber-200 text-amber-700',       ring: 'ring-2 ring-amber-300' },
-    { value: 'dirty',    label: 'Por limpiar', dot: 'bg-gray-400', tile: 'bg-gray-100 border-gray-300 text-gray-600',         ring: 'ring-2 ring-gray-300' }
+    { value: 'free',     label: 'Libre',       dot: 'bg-emerald-500', tile: 'bg-emerald-50 border-emerald-200 text-emerald-700', ring: 'ring-2 ring-emerald-300' },
+    { value: 'occupied', label: 'Ocupada',     dot: 'bg-red-500',     tile: 'bg-red-50 border-red-200 text-red-700',             ring: 'ring-2 ring-red-300' },
+    { value: 'bill',     label: 'Cuenta',      dot: 'bg-amber-400',   tile: 'bg-amber-50 border-amber-200 text-amber-700',       ring: 'ring-2 ring-amber-300' },
+    { value: 'dirty',    label: 'Por limpiar', dot: 'bg-gray-400',    tile: 'bg-gray-100 border-gray-300 text-gray-600',         ring: 'ring-2 ring-gray-300' }
   ];
 
   private subs: Subscription[] = [];
 
   constructor(
     private tableService: TableService,
+    private sessionService: SessionService,
+    private appService: AppService,
     private auth: AuthService,
-    private toast: ToastService
+    private toast: ToastService,
+    private router: Router
   ) {}
 
   ngOnInit() {
     this.isAdmin = this.auth.canAccessAdmin();
     this.tableService.start();
+    this.sessionService.start();
     this.subs.push(this.tableService.tables$.subscribe(t => (this.tables = t)));
     this.subs.push(this.tableService.loaded$.subscribe(l => (this.loaded = l)));
+    this.subs.push(this.sessionService.sessions$.subscribe(s => (this.sessions = s)));
+    this.subs.push(this.appService.orders$.subscribe(o => (this.orders = o)));
   }
 
   ngOnDestroy() {
@@ -182,15 +256,50 @@ export class TablesMapComponent implements OnInit, OnDestroy {
     return this.statuses.find(s => s.value === status) ?? this.statuses[0];
   }
 
+  sessionFor(t: RestaurantTable): TableSession | undefined {
+    return this.sessions.find(s => s.tableId === t.id);
+  }
+
+  liveTotal(sessionId: string): number {
+    return this.orders
+      .filter(o => o.sessionId === sessionId)
+      .reduce((sum, o) => sum + o.total, 0);
+  }
+
   openTable(t: RestaurantTable) {
     this.selected = t;
+    this.openGuests = t.capacity || 2;
+    this.openName = '';
+  }
+
+  closeSheet() {
+    this.selected = null;
+  }
+
+  async openSessionFlow() {
+    if (!this.selected) return;
+    this.working = true;
+    try {
+      await this.sessionService.openSession(this.selected, this.openGuests, this.openName.trim());
+      this.selected = null;
+      this.router.navigate(['/menu']);
+      this.toast.success('Mesa abierta · tomando pedido');
+    } catch {
+      this.toast.error('No se pudo abrir la mesa');
+    } finally {
+      this.working = false;
+    }
+  }
+
+  goToSession(sess: TableSession) {
+    this.selected = null;
+    this.router.navigate(['/mesas/cuenta', sess.id]);
   }
 
   async changeStatus(status: TableStatus) {
     if (!this.selected) return;
-    const id = this.selected.id;
     try {
-      await this.tableService.setStatus(id, status);
+      await this.tableService.setStatus(this.selected.id, status);
       this.selected = null;
     } catch {
       this.toast.error('No se pudo cambiar el estado de la mesa');
@@ -233,6 +342,10 @@ export class TablesMapComponent implements OnInit, OnDestroy {
   }
 
   async removeTable(t: RestaurantTable) {
+    if (this.sessionFor(t)) {
+      this.toast.warning('No puedes eliminar una mesa con cuenta abierta');
+      return;
+    }
     try {
       await this.tableService.deactivateTable(t.id);
       this.selected = null;

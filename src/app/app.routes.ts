@@ -8,6 +8,7 @@ import { AccountViewComponent } from './components/account/account-view.componen
 import { MyOrdersViewComponent } from './components/my-orders/my-orders-view.component';
 import { PaymentApprovalViewComponent } from './components/payment-approval/payment-approval-view.component';
 import { TablesMapComponent } from './components/tables/tables-map.component';
+import { SessionDetailComponent } from './components/tables/session-detail.component';
 import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
@@ -29,6 +30,12 @@ export const routes: Routes = [
   {
     path: 'mesas',
     component: TablesMapComponent,
+    canActivate: [authGuard],
+    data: { requiredRole: 'staff' }
+  },
+  {
+    path: 'mesas/cuenta/:id',
+    component: SessionDetailComponent,
     canActivate: [authGuard],
     data: { requiredRole: 'staff' }
   },

@@ -201,11 +201,11 @@ export class AppService {
     this.updateCartStorage([]);
   }
 
-  createOrder(customer: Customer): Promise<Order | null> {
+  createOrder(customer: Customer, session?: { sessionId: string; tableId: string } | null): Promise<Order | null> {
     const items = this.cartSubject.value;
     if (!items.length) return Promise.resolve(null);
     const waiterId = this.authService.getCurrentUser()?.id ?? '';
-    return this.orderService.createOrder(items, customer, waiterId)
+    return this.orderService.createOrder(items, customer, waiterId, session)
       .then(order => {
         this.clearCart();
         this.notificationService.notifyNewOrder(order.id, customer.name);

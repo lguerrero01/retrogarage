@@ -50,6 +50,31 @@ export interface Order {
   paymentStatus?: PaymentStatus;
   paymentProofUrl?: string | null;
   paymentReference?: string | null;
+  sessionId?: string | null;
+  tableId?: string | null;
+}
+
+// ── Sesión de mesa / cuenta (Fase 1b) ───────────────────────
+export type TableSessionStatus = 'open' | 'bill' | 'closed';
+
+export interface TableSession {
+  id: string;
+  tableId: string | null;
+  waiterId: string | null;
+  status: TableSessionStatus;
+  guestCount: number;
+  customerName: string;
+  total: number;
+  openedAt: string;
+  closedAt?: string | null;
+}
+
+/** Contexto de la sesión activa mientras el mesero toma el pedido. */
+export interface ActiveSessionContext {
+  sessionId: string;
+  tableId: string;
+  tableLabel: string;
+  customerName: string;
 }
 
 export interface CustomerAddress {

@@ -19,6 +19,8 @@ interface DbOrder {
   payment_status?: Order['paymentStatus'];
   payment_proof_url?: string | null;
   payment_reference?: string | null;
+  session_id?: string | null;
+  table_id?: string | null;
   updated_at?: string;
 }
 
@@ -44,15 +46,22 @@ export function dbOrderToOrder(o: DbOrder): Order {
     paymentMethod: o.payment_method ?? 'none',
     paymentStatus: o.payment_status ?? 'not-required',
     paymentProofUrl: o.payment_proof_url ?? null,
-    paymentReference: o.payment_reference ?? null
+    paymentReference: o.payment_reference ?? null,
+    sessionId: o.session_id ?? null,
+    tableId: o.table_id ?? null
   };
 }
 
 @Injectable({ providedIn: 'root' })
 export class OrderSupabaseService {
 
-  async createOrder(items: CartItem[], customer: Customer, waiterId: string): Promise<Order> {
-    const tableNum = parseInt(customer.table ?? '0', 10) || 0;
+  async createOrder(
+    items: CartItem[],
+    customer: Customer,
+    waiterId: string,
+    session?: { sessionId: string; tableId: string } | null
+  ): Promise<Order> {
+    const tableNum = parseInt((customer.table ?? '').replace(/\D/g, ''), 10) || 0;
     const total = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
 
     const { data, error } = await supabase
@@ -63,7 +72,9 @@ export class OrderSupabaseService {
         items,
         total,
         status: 'pending',
-        customer_preferences: { name: customer.name, phone: customer.phone, notes: customer.notes }
+        customer_preferences: { name: customer.name, phone: customer.phone, notes: customer.notes },
+        session_id: session?.sessionId ?? null,
+        table_id: session?.tableId ?? null
       })
       .select()
       .single();
@@ -93,7 +104,9 @@ export class OrderSupabaseService {
       payment_method: order.paymentMethod ?? 'none',
       payment_status: order.paymentStatus ?? 'not-required',
       payment_proof_url: order.paymentProofUrl ?? null,
-      payment_reference: order.paymentReference ?? null
+      payment_reference: order.paymentReference ?? null,
+      session_id: order.sessionId ?? null,
+      table_id: order.tableId ?? null
     });
     if (insertError) throw insertError;
 
