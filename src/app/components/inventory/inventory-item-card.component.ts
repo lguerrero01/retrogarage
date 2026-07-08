@@ -32,6 +32,12 @@ import { InventoryItem } from '../../models/types';
           <lucide-icon *ngIf="isLow" [img]="AlertTriangle" class="h-3.5 w-3.5 text-[#ed450d]"></lucide-icon>
           Mínimo: {{ item.minQuantity }} {{ item.unit }}
         </p>
+        <p *ngIf="item.cost > 0" class="text-xs text-gray-500 mt-1">
+          Costo: <span class="font-semibold">\${{ item.cost.toFixed(2) }}</span>/{{ item.unit }}
+          <span *ngIf="item.yieldFactor < 100" class="text-[#ed450d]">
+            · real \${{ realCost.toFixed(2) }} ({{ item.yieldFactor }}% rend.)
+          </span>
+        </p>
 
         <p *ngIf="item.notes" class="text-xs text-gray-500 mt-2 line-clamp-2">{{ item.notes }}</p>
 
@@ -79,6 +85,11 @@ export class InventoryItemCardComponent {
   Trash2 = Trash2;
   History = History;
   AlertTriangle = AlertTriangle;
+
+  get realCost(): number {
+    const y = Number(this.item.yieldFactor) || 100;
+    return y > 0 ? (Number(this.item.cost) || 0) / (y / 100) : 0;
+  }
 
   get isOut(): boolean {
     return this.item.quantity <= 0;

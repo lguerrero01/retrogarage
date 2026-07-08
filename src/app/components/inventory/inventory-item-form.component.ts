@@ -56,6 +56,25 @@ import { InventoryItem } from '../../models/types';
             </div>
           </div>
 
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Costo / {{ model.unit || 'unidad' }}</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
+                <input [(ngModel)]="model.cost" name="cost" type="number" min="0" step="0.0001"
+                  class="w-full border border-gray-300 rounded-lg pl-7 pr-3 py-3 focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Rendimiento %</label>
+              <input [(ngModel)]="model.yieldFactor" name="yieldFactor" type="number" min="1" max="100" step="0.5"
+                class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+            </div>
+          </div>
+          <p *ngIf="realCost > 0" class="text-xs text-gray-500 -mt-2">
+            Costo real (con merma): <span class="font-bold text-gray-700">\${{ realCost.toFixed(4) }}</span> / {{ model.unit || 'unidad' }}
+          </p>
+
           <div>
             <label class="block text-sm font-semibold text-gray-700 mb-1">Notas</label>
             <textarea [(ngModel)]="model.notes" name="notes" rows="2"
@@ -90,8 +109,13 @@ export class InventoryItemFormComponent implements OnInit {
 
   model: Omit<InventoryItem, 'id'> = {
     name: '', category: '', unit: 'unidad',
-    quantity: 0, minQuantity: 0, notes: ''
+    quantity: 0, minQuantity: 0, notes: '', cost: 0, yieldFactor: 100
   };
+
+  get realCost(): number {
+    const y = Number(this.model.yieldFactor) || 100;
+    return y > 0 ? (Number(this.model.cost) || 0) / (y / 100) : 0;
+  }
 
   ngOnInit(): void {
     if (this.item) {
@@ -101,7 +125,9 @@ export class InventoryItemFormComponent implements OnInit {
         unit: this.item.unit,
         quantity: this.item.quantity,
         minQuantity: this.item.minQuantity,
-        notes: this.item.notes
+        notes: this.item.notes,
+        cost: this.item.cost ?? 0,
+        yieldFactor: this.item.yieldFactor ?? 100
       };
     }
   }
@@ -114,7 +140,9 @@ export class InventoryItemFormComponent implements OnInit {
       category: (this.model.category || '').trim(),
       unit: (this.model.unit || 'unidad').trim(),
       minQuantity: Number(this.model.minQuantity) || 0,
-      notes: (this.model.notes || '').trim()
+      notes: (this.model.notes || '').trim(),
+      cost: Number(this.model.cost) || 0,
+      yieldFactor: Number(this.model.yieldFactor) || 100
     };
     if (!this.item) payload.quantity = Number(this.model.quantity) || 0;
     this.save.emit(payload);

@@ -13,6 +13,8 @@ interface DbItem {
   quantity: number;
   min_quantity: number;
   notes: string;
+  cost?: number;
+  yield_factor?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -36,6 +38,8 @@ function toItem(r: DbItem): InventoryItem {
     quantity: Number(r.quantity ?? 0),
     minQuantity: Number(r.min_quantity ?? 0),
     notes: r.notes ?? '',
+    cost: Number(r.cost ?? 0),
+    yieldFactor: Number(r.yield_factor ?? 100),
     createdAt: r.created_at,
     updatedAt: r.updated_at
   };
@@ -49,6 +53,8 @@ function toItemRow(i: Partial<InventoryItem>): Partial<DbItem> {
   if (i.quantity !== undefined) row.quantity = i.quantity;
   if (i.minQuantity !== undefined) row.min_quantity = i.minQuantity;
   if (i.notes !== undefined) row.notes = i.notes;
+  if (i.cost !== undefined) row.cost = i.cost;
+  if (i.yieldFactor !== undefined) row.yield_factor = i.yieldFactor;
   return row;
 }
 

@@ -370,6 +370,24 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
     if (it) { ing.itemName = it.name; ing.unit = it.unit; }
   }
 
+  /** Costo real por unidad de un insumo (ajustado por rendimiento). */
+  private realCostOf(itemId: string): number {
+    const it = this.inventoryItems.find(x => x.id === itemId);
+    if (!it) return 0;
+    const y = Number(it.yieldFactor) || 100;
+    return y > 0 ? (Number(it.cost) || 0) / (y / 100) : 0;
+  }
+
+  /** Costo estimado del producto según su receta. */
+  get productCost(): number {
+    return (this.formData.recipe ?? []).reduce((sum, r) =>
+      sum + (Number(r.qty) || 0) * this.realCostOf(r.itemId), 0);
+  }
+
+  get productMargin(): number {
+    return (Number(this.formData.price) || 0) - this.productCost;
+  }
+
   async toggleAvailability(item: MenuItem) {
     try {
       await this.productService.update(item.id, { available: !item.available });

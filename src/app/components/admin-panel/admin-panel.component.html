@@ -501,6 +501,15 @@
                 <lucide-icon [img]="X" class="h-4 w-4"></lucide-icon>
               </button>
             </div>
+
+            <!-- Costo estimado del producto (food cost) -->
+            <div *ngIf="recipe.length > 0" class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm bg-gray-50 rounded-lg px-3 py-2">
+              <span class="text-gray-500">Costo: <span class="font-bold text-gray-800">${{ productCost.toFixed(2) }}</span></span>
+              <span class="text-gray-500">Margen: <span class="font-bold" [class]="productMargin >= 0 ? 'text-emerald-600' : 'text-red-600'">${{ productMargin.toFixed(2) }}</span></span>
+              <span *ngIf="formData.price && productCost > 0" class="text-gray-400 text-xs">
+                ({{ ((productCost / (formData.price || 1)) * 100).toFixed(0) }}% food cost)
+              </span>
+            </div>
           </div>
 
           <!-- Image preview -->

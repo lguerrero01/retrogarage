@@ -230,6 +230,8 @@ export interface InventoryItem {
   quantity: number;
   minQuantity: number;
   notes: string;
+  cost: number;          // costo por unidad (bruto/compra)
+  yieldFactor: number;   // % de rendimiento (100 = sin merma)
   createdAt?: string;
   updatedAt?: string;
 }
