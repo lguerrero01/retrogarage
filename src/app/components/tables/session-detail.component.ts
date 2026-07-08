@@ -9,6 +9,7 @@ import { TableService } from '../../services/table.service';
 import { AppService } from '../../services/app.service';
 import { CurrencyService } from '../../services/currency.service';
 import { PaymentService } from '../../services/payment.service';
+import { RestaurantConfigService } from '../../services/restaurant-config.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry } from '../../models/types';
@@ -226,8 +227,22 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry } fro
           <span class="text-emerald-700">\${{ vueltoUsd.toFixed(2) }}<span *ngIf="currency.hasRate()"> · {{ currency.bsLabel(vueltoUsd) }}</span></span>
         </div>
 
+        <!-- Factura -->
+        <div class="flex items-center gap-2 mt-4 mb-2">
+          <button (click)="facturaIva = true"
+                  class="flex-1 py-2 rounded-xl text-xs font-bold press-effect"
+                  [class]="facturaIva ? 'bg-[#2a23b8] text-white' : 'bg-gray-100 text-gray-600'">Con IVA</button>
+          <button (click)="facturaIva = false"
+                  class="flex-1 py-2 rounded-xl text-xs font-bold press-effect"
+                  [class]="!facturaIva ? 'bg-[#2a23b8] text-white' : 'bg-gray-100 text-gray-600'">Sin IVA</button>
+          <button (click)="printFactura()"
+                  class="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold press-effect">
+            <lucide-icon [img]="Printer" class="h-4 w-4"></lucide-icon>Factura
+          </button>
+        </div>
+
         <button (click)="settle(session!)" [disabled]="!canSettle || working"
-                class="w-full mt-3 py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect disabled:opacity-50">
+                class="w-full mt-1 py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect disabled:opacity-50">
           {{ working ? 'Registrando…' : 'Cobrar y cerrar mesa' }}
         </button>
         <button (click)="showCobro = false; closeSession(session!)" [disabled]="working"
@@ -323,8 +338,86 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     private toast: ToastService,
     private confirm: ConfirmDialogService,
     public currency: CurrencyService,
-    private payments: PaymentService
+    private payments: PaymentService,
+    private restaurantConfig: RestaurantConfigService
   ) {}
+
+  facturaIva = true;   // modo "con IVA" en la factura
+
+  /** Ítems agrupados por nombre para la factura. */
+  private facturaItems(): { name: string; qty: number; total: number }[] {
+    const map = new Map<string, { name: string; qty: number; total: number }>();
+    for (const round of this.rounds) {
+      for (const it of round.items) {
+        const g = map.get(it.name) ?? { name: it.name, qty: 0, total: 0 };
+        g.qty += it.quantity;
+        g.total += it.price * it.quantity;
+        map.set(it.name, g);
+      }
+    }
+    return [...map.values()];
+  }
+
+  printFactura() {
+    const html = this.buildFacturaHtml();
+    const win = window.open('', '_blank', 'width=420,height=640');
+    if (!win) { this.toast.warning('Permite las ventanas emergentes para imprimir'); return; }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  }
+
+  private buildFacturaHtml(): string {
+    const cfg = this.restaurantConfig.snapshot;
+    const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+    const grand = this.grandTotal;
+    const ivaRate = Number(cfg.iva_rate) || 16;
+    const base = this.facturaIva ? grand / (1 + ivaRate / 100) : grand;
+    const ivaAmount = grand - base;
+    const rate = this.currency.rate;
+
+    const rows = this.facturaItems()
+      .map(i => `<div class="row"><span>${i.qty}x ${esc(i.name)}</span><span>$${i.total.toFixed(2)}</span></div>`).join('');
+
+    const ivaBlock = this.facturaIva
+      ? `<div class="row"><span>Base imponible</span><span>$${base.toFixed(2)}</span></div>
+         <div class="row"><span>IVA (${ivaRate}%)</span><span>$${ivaAmount.toFixed(2)}</span></div>`
+      : `<div class="row small"><span>Sin IVA</span><span></span></div>`;
+
+    const bsBlock = rate > 0
+      ? `<div class="row bold"><span>Total Bs</span><span>${this.currency.formatBs(grand * rate)}</span></div>
+         <div class="row small"><span>Tasa</span><span>${this.currency.formatBs(rate)} / $1</span></div>`
+      : '';
+
+    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Factura ${esc(this.tableLabel)}</title>
+    <style>
+      @page { size: 80mm auto; margin: 0; }
+      body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0; }
+      .ticket { padding: 10px; }
+      .center { text-align: center; } .bold { font-weight: bold; } .big { font-size: 16px; }
+      .small { font-size: 10px; color: #333; }
+      .row { display: flex; justify-content: space-between; margin: 3px 0; }
+      .sep { border-top: 1px dashed #000; margin: 6px 0; }
+    </style></head><body><div class="ticket">
+      <div class="center bold big">${esc(cfg.name || 'Retro Garage')}</div>
+      <div class="center small">${esc(cfg.address || '')}</div>
+      <div class="sep"></div>
+      <div class="row small"><span>Cliente:</span><span>${esc(this.session?.customerName || '-')}</span></div>
+      <div class="row small"><span>${esc(this.tableLabel)}</span><span>${new Date().toLocaleString('es-VE')}</span></div>
+      <div class="sep"></div>
+      ${rows}
+      <div class="sep"></div>
+      <div class="row"><span>Subtotal</span><span>$${this.total.toFixed(2)}</span></div>
+      ${this.tipAmount > 0 ? `<div class="row"><span>Propina</span><span>$${this.tipAmount.toFixed(2)}</span></div>` : ''}
+      ${ivaBlock}
+      <div class="row bold big"><span>TOTAL</span><span>$${grand.toFixed(2)}</span></div>
+      ${bsBlock}
+      <div class="sep"></div>
+      <div class="center small">¡Gracias por su visita!</div>
+    </div>
+    <script>window.addEventListener('load',function(){setTimeout(function(){window.print();},150);});</script>
+    </body></html>`;
+  }
 
   // ── Cobro (pagos mixtos + propina) ──────────────────────────
   showCobro = false;
