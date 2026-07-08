@@ -160,6 +160,40 @@ export class SessionService {
     }
   }
 
+  /** Une una mesa secundaria a la cuenta de una principal (grupo grande). */
+  async mergeTables(primary: RestaurantTable, secondary: RestaurantTable): Promise<void> {
+    const session = await this.ensureSession(primary);
+    const tableNum = parseInt((primary.label || '').replace(/\D/g, ''), 10) || 0;
+
+    // Traer las órdenes de la secundaria a la cuenta principal
+    const secOrders = this.app.getCurrentOrders().filter(o => o.tableId === secondary.id);
+    for (const o of secOrders) {
+      const { error } = await supabase
+        .from('orders')
+        .update({ session_id: session.id, table_id: primary.id, table_number: tableNum })
+        .eq('id', o.id);
+      if (error) throw error;
+    }
+
+    // Cerrar la sesión propia de la secundaria si tenía
+    const secSession = this.sessionForTable(secondary.id);
+    if (secSession && secSession.id !== session.id) {
+      await supabase
+        .from('table_sessions')
+        .update({ status: 'closed', closed_at: new Date().toISOString() })
+        .eq('id', secSession.id);
+    }
+
+    // Marcar la secundaria como unida
+    await this.tables.updateTable(secondary.id, { mergedInto: primary.id, status: 'occupied' });
+    await this.tables.setStatus(primary.id, 'occupied');
+  }
+
+  /** Separa una mesa unida (la libera; las órdenes quedan en la principal). */
+  async unmergeTable(secondary: RestaurantTable): Promise<void> {
+    await this.tables.updateTable(secondary.id, { mergedInto: null, status: 'free' });
+  }
+
   /** Marca la cuenta como "esperando pago" (mesa en amarillo). */
   async requestBill(session: TableSession): Promise<void> {
     const { error } = await supabase

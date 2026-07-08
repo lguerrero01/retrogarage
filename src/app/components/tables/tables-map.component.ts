@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { LucideAngularModule, Plus, X, Users, Pencil, Trash2, LayoutGrid, Receipt, ChefHat } from 'lucide-angular';
+import { LucideAngularModule, Plus, X, Users, Pencil, Trash2, LayoutGrid, Receipt, ChefHat, Link2, Unlink } from 'lucide-angular';
 import { TableService } from '../../services/table.service';
 import { SessionService } from '../../services/session.service';
 import { AppService } from '../../services/app.service';
@@ -69,8 +69,11 @@ interface StatusMeta {
           <span class="flex items-center gap-1 text-xs font-semibold opacity-80">
             <lucide-icon [img]="Users" class="h-3.5 w-3.5"></lucide-icon>{{ t.capacity }}
           </span>
-          <span *ngIf="!sessionFor(t)" class="text-[11px] font-bold uppercase tracking-wide">{{ meta(t.status).label }}</span>
-          <span *ngIf="sessionFor(t) as sess" class="text-[13px] font-black">
+          <span *ngIf="isMerged(t)" class="flex items-center gap-1 text-[11px] font-bold">
+            <lucide-icon [img]="Link2" class="h-3 w-3"></lucide-icon>{{ primaryLabel(t) }}
+          </span>
+          <span *ngIf="!isMerged(t) && !sessionFor(t)" class="text-[11px] font-bold uppercase tracking-wide">{{ meta(t.status).label }}</span>
+          <span *ngIf="!isMerged(t) && sessionFor(t) as sess" class="text-[13px] font-black">
             \${{ liveTotal(sess.id).toFixed(2) }}
           </span>
         </button>
@@ -112,6 +115,25 @@ interface StatusMeta {
           <button (click)="goToSession(sess)"
                   class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#2a23b8] text-white font-bold press-effect mb-2">
             <lucide-icon [img]="Receipt" class="h-5 w-5"></lucide-icon>Ver cuenta / Agregar pedido
+          </button>
+          <button (click)="startMerge(selected)"
+                  class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gray-100 text-gray-700 font-bold press-effect mb-2">
+            <lucide-icon [img]="Link2" class="h-4 w-4"></lucide-icon>Unir otra mesa
+          </button>
+        </ng-container>
+
+        <!-- MESA UNIDA -->
+        <ng-container *ngIf="isMerged(selected)">
+          <div class="bg-[#2a23b8]/5 rounded-2xl p-4 mb-3 flex items-center gap-2 text-sm font-bold text-[#2a23b8]">
+            <lucide-icon [img]="Link2" class="h-4 w-4"></lucide-icon> Unida a {{ primaryLabel(selected) }}
+          </div>
+          <button (click)="goToPrimary(selected)"
+                  class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#2a23b8] text-white font-bold press-effect mb-2">
+            <lucide-icon [img]="Receipt" class="h-5 w-5"></lucide-icon>Ver cuenta del grupo
+          </button>
+          <button (click)="separar(selected)"
+                  class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-amber-50 text-amber-700 font-bold press-effect mb-2">
+            <lucide-icon [img]="Unlink" class="h-4 w-4"></lucide-icon>Separar mesa
           </button>
         </ng-container>
 
@@ -171,6 +193,29 @@ interface StatusMeta {
       </div>
     </div>
 
+    <!-- Modal: unir mesa -->
+    <div *ngIf="mergeSource" (click)="mergeSource = null"
+         class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div (click)="$event.stopPropagation()"
+           class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slideUp">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-black text-gray-900">Unir a {{ mergeSource.label }}</h2>
+          <button (click)="mergeSource = null" class="text-gray-400 press-effect">
+            <lucide-icon [img]="X" class="h-6 w-6"></lucide-icon>
+          </button>
+        </div>
+        <p class="text-xs text-gray-500 mb-3">Elige la mesa libre que se unirá a esta cuenta.</p>
+        <div class="grid grid-cols-3 gap-2 max-h-72 overflow-y-auto">
+          <button *ngFor="let t of mergeTargets" (click)="doMerge(t)" [disabled]="working"
+                  class="flex flex-col items-center justify-center gap-0.5 h-20 rounded-xl border-2 border-emerald-200 bg-emerald-50 text-emerald-700 press-effect disabled:opacity-50">
+            <span class="font-black text-sm">{{ t.label }}</span>
+            <span class="text-[10px] font-bold uppercase">Libre</span>
+          </button>
+        </div>
+        <p *ngIf="mergeTargets.length === 0" class="text-sm text-gray-400 text-center py-4">No hay mesas libres para unir.</p>
+      </div>
+    </div>
+
     <!-- Modal crear/editar mesa -->
     <div *ngIf="editing" (click)="editing = null"
          class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -205,7 +250,7 @@ interface StatusMeta {
 })
 export class TablesMapComponent implements OnInit, OnDestroy {
   Plus = Plus; X = X; Users = Users; Pencil = Pencil; Trash2 = Trash2;
-  LayoutGrid = LayoutGrid; Receipt = Receipt; ChefHat = ChefHat;
+  LayoutGrid = LayoutGrid; Receipt = Receipt; ChefHat = ChefHat; Link2 = Link2; Unlink = Unlink;
 
   tables: RestaurantTable[] = [];
   sessions: TableSession[] = [];
@@ -214,6 +259,7 @@ export class TablesMapComponent implements OnInit, OnDestroy {
   isAdmin = false;
   selected: RestaurantTable | null = null;
   editing: Partial<RestaurantTable> | null = null;
+  mergeSource: RestaurantTable | null = null;
   saving = false;
   working = false;
 
@@ -294,6 +340,63 @@ export class TablesMapComponent implements OnInit, OnDestroy {
   goToSession(sess: TableSession) {
     this.selected = null;
     this.router.navigate(['/mesas/cuenta', sess.id]);
+  }
+
+  // ── Unir / separar mesas ────────────────────────────────────
+
+  isMerged(t: RestaurantTable): boolean {
+    return !!t.mergedInto;
+  }
+
+  primaryLabel(t: RestaurantTable): string {
+    return this.tables.find(x => x.id === t.mergedInto)?.label ?? '—';
+  }
+
+  /** Mesas libres candidatas para unir (no unidas, sin cuenta). */
+  get mergeTargets(): RestaurantTable[] {
+    return this.tables.filter(t =>
+      t.id !== this.mergeSource?.id && t.status === 'free' && !t.mergedInto && !this.sessionFor(t)
+    );
+  }
+
+  startMerge(t: RestaurantTable) {
+    this.mergeSource = t;
+    this.selected = null;
+  }
+
+  async doMerge(target: RestaurantTable) {
+    if (!this.mergeSource) return;
+    const source = this.mergeSource;
+    this.mergeSource = null;
+    this.working = true;
+    try {
+      await this.sessionService.mergeTables(source, target);
+      this.toast.success(`${target.label} unida a ${source.label}`);
+    } catch {
+      this.toast.error('No se pudo unir la mesa');
+    } finally {
+      this.working = false;
+    }
+  }
+
+  async separar(t: RestaurantTable) {
+    try {
+      await this.sessionService.unmergeTable(t);
+      this.selected = null;
+      this.toast.success(`${t.label} separada`);
+    } catch {
+      this.toast.error('No se pudo separar la mesa');
+    }
+  }
+
+  /** Va a la cuenta de la mesa principal de una mesa unida. */
+  goToPrimary(t: RestaurantTable) {
+    const primary = this.tables.find(x => x.id === t.mergedInto);
+    if (!primary) return;
+    const sess = this.sessionFor(primary);
+    this.selected = null;
+    if (sess) this.router.navigate(['/mesas/cuenta', sess.id]);
+    else this.toast.info(`${primary.label} no tiene cuenta abierta`);
   }
 
   async changeStatus(status: TableStatus) {
