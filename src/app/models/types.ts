@@ -156,8 +156,34 @@ export interface Invoice {
 export interface User {
   id: string;
   email: string;
-  role: 'admin' | 'chef' | 'waiter' | 'customer';
+  role: 'admin' | 'chef' | 'waiter' | 'customer' | 'cashier';
   name: string;
+}
+
+export interface CashRegister {
+  id: string;
+  cashierId: string | null;
+  cashierName: string;
+  baseAmount: number;
+  status: 'open' | 'closed';
+  openedAt: string;
+  closedAt?: string | null;
+  countedUsd: number;
+  countedBs: number;
+  countedPos: number;
+  exchangeRate: number;
+  expectedCash: number;
+  countedCash: number;
+  differential: number;
+}
+
+export interface CashMovement {
+  id?: string;
+  registerId: string;
+  type: 'in' | 'out';
+  amount: number;
+  reason: string;
+  createdAt?: string;
 }
 
 export interface AuthState {

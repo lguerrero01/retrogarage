@@ -14,13 +14,14 @@ export const authGuard: CanActivateFn = async (route: ActivatedRouteSnapshot) =>
     return router.parseUrl('/menu');
   }
 
-  const requiredRole = route.data['requiredRole'] as 'admin' | 'chef' | 'staff' | 'customer' | undefined;
+  const requiredRole = route.data['requiredRole'] as 'admin' | 'chef' | 'staff' | 'customer' | 'cashier' | undefined;
 
   if (requiredRole) {
     const hasAccess =
       requiredRole === 'admin'    ? authService.canAccessAdmin()
       : requiredRole === 'chef'   ? authService.canAccessKitchen()
       : requiredRole === 'staff'  ? authService.isStaff()
+      : requiredRole === 'cashier' ? authService.canAccessCaja()
       : requiredRole === 'customer' ? authService.isCustomer()
       : true;
 

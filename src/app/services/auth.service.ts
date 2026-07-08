@@ -140,6 +140,12 @@ export class AuthService {
     return this.hasRole('admin');
   }
 
+  canAccessCaja(): boolean {
+    const user = this.getCurrentUser();
+    if (!user || !this.isAuthenticated()) return false;
+    return user.role === 'admin' || user.role === 'cashier';
+  }
+
   requestLogin() {
     this.showLoginModalSubject.next(true);
   }

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { Subscription } from 'rxjs';
-import { LucideAngularModule, ChefHat, ShoppingCart, Menu, Settings, LogOut, User, Boxes, ClipboardList, Receipt } from 'lucide-angular';
+import { LucideAngularModule, ChefHat, ShoppingCart, Menu, Settings, LogOut, User, Boxes, ClipboardList, Receipt, Wallet } from 'lucide-angular';
 import { AppService } from '../../services/app.service';
 import { AuthService } from '../../services/auth.service';
 import { NotificationPanelComponent } from '../notification-panel/notification-panel.component';
@@ -27,6 +27,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   Boxes = Boxes;
   ClipboardList = ClipboardList;
   Receipt = Receipt;
+  Wallet = Wallet;
 
   currentView: 'menu' | 'kitchen' | 'admin' | 'orders' | 'inventario' | 'cuenta' | 'misped' | 'pagos' = 'menu';
   cartItemCount = 0;
@@ -35,6 +36,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   canAccessKitchen = false;
   canAccessAdmin = false;
   canAccessInventory = false;
+  canAccessCaja = false;
   isCustomer = false;
 
   private subs: Subscription[] = [];
@@ -71,6 +73,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
         this.canAccessKitchen = this.authService.canAccessKitchen();
         this.canAccessAdmin = this.authService.canAccessAdmin();
         this.canAccessInventory = this.authService.canAccessKitchen();
+        this.canAccessCaja = this.authService.canAccessCaja();
         this.isCustomer = this.authService.isCustomer();
       })
     );
@@ -127,6 +130,10 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   goToAdmin() {
     this.router.navigate(['/admin']);
+  }
+
+  goToCaja() {
+    this.router.navigate(['/caja']);
   }
 
   logout() {
