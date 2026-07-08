@@ -3,14 +3,15 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, combineLatest } from 'rxjs';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, ArrowLeft, Plus, Receipt, CheckCircle, Clock, ArrowRightLeft, X, Split, Printer, Trash2 } from 'lucide-angular';
+import { LucideAngularModule, ArrowLeft, Plus, Receipt, CheckCircle, Clock, ArrowRightLeft, X, Split, Printer, Trash2, Wallet } from 'lucide-angular';
 import { SessionService } from '../../services/session.service';
 import { TableService } from '../../services/table.service';
 import { AppService } from '../../services/app.service';
 import { CurrencyService } from '../../services/currency.service';
+import { PaymentService } from '../../services/payment.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
-import { TableSession, RestaurantTable, Order } from '../../models/types';
+import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry } from '../../models/types';
 
 @Component({
   selector: 'app-session-detail',
@@ -103,9 +104,9 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
                 class="flex-1 min-w-[45%] flex items-center justify-center gap-1.5 py-3 rounded-xl bg-amber-400 text-amber-900 font-bold press-effect disabled:opacity-50">
           <lucide-icon [img]="Receipt" class="h-5 w-5"></lucide-icon>Pedir cuenta
         </button>
-        <button (click)="closeSession(sess)" [disabled]="working"
+        <button (click)="openCobro()" [disabled]="working || rounds.length === 0"
                 class="flex-1 min-w-[45%] flex items-center justify-center gap-1.5 py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect disabled:opacity-50">
-          <lucide-icon [img]="CheckCircle" class="h-5 w-5"></lucide-icon>Cerrar mesa
+          <lucide-icon [img]="Wallet" class="h-5 w-5"></lucide-icon>Cobrar
         </button>
       </div>
     </div>
@@ -157,6 +158,80 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
                 class="w-full py-3 rounded-xl bg-red-600 text-white font-bold press-effect disabled:opacity-50">
           {{ working ? 'Anulando…' : 'Anular ronda' }}
         </button>
+      </div>
+    </div>
+
+    <!-- Cobrar (pagos mixtos + propina) -->
+    <div *ngIf="showCobro" (click)="showCobro = false"
+         class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div (click)="$event.stopPropagation()"
+           class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slideUp max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-black text-gray-900">Cobrar · {{ tableLabel }}</h2>
+          <button (click)="showCobro = false" class="text-gray-400 press-effect">
+            <lucide-icon [img]="X" class="h-6 w-6"></lucide-icon>
+          </button>
+        </div>
+
+        <!-- Propina -->
+        <p class="text-xs font-bold text-gray-500 uppercase mb-1.5">Propina</p>
+        <div class="flex gap-2 mb-3">
+          <button *ngFor="let p of [0,10,15]" (click)="tipMode = p"
+                  class="flex-1 py-2 rounded-xl text-sm font-bold press-effect"
+                  [class]="tipMode === p ? 'bg-[#2a23b8] text-white' : 'bg-gray-100 text-gray-600'">
+            {{ p === 0 ? 'Sin' : p + '%' }}
+          </button>
+          <button (click)="tipMode = 'custom'"
+                  class="flex-1 py-2 rounded-xl text-sm font-bold press-effect"
+                  [class]="tipMode === 'custom' ? 'bg-[#2a23b8] text-white' : 'bg-gray-100 text-gray-600'">Otro</button>
+        </div>
+        <input *ngIf="tipMode === 'custom'" type="number" min="0" step="0.5" [(ngModel)]="tipCustom"
+               placeholder="Propina en $"
+               class="w-full mb-3 px-3 py-2 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+
+        <!-- Totales -->
+        <div class="bg-gray-50 rounded-2xl p-4 mb-4 space-y-1">
+          <div class="flex justify-between text-sm text-gray-600"><span>Subtotal</span><span>\${{ total.toFixed(2) }}</span></div>
+          <div class="flex justify-between text-sm text-gray-600"><span>Propina</span><span>\${{ tipAmount.toFixed(2) }}</span></div>
+          <div class="flex justify-between text-lg font-black text-gray-900 pt-1 border-t border-gray-200">
+            <span>Total</span><span>\${{ grandTotal.toFixed(2) }}</span>
+          </div>
+          <div *ngIf="currency.hasRate()" class="flex justify-between text-xs font-semibold text-gray-500">
+            <span>En Bs</span><span>{{ currency.bsLabel(grandTotal) }}</span>
+          </div>
+        </div>
+
+        <!-- Métodos -->
+        <p class="text-xs font-bold text-gray-500 uppercase mb-1.5">Pago (puede ser mixto)</p>
+        <div class="space-y-2 mb-4">
+          <div *ngFor="let m of methodDefs" class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-gray-700 w-32 flex-shrink-0">{{ m.label }}</span>
+            <input type="number" min="0" step="0.01" [(ngModel)]="payInput[m.key]"
+                   [disabled]="m.cur === 'bs' && !currency.hasRate()"
+                   class="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-gray-100 focus:border-[#ed450d] outline-none font-semibold disabled:bg-gray-100">
+            <button (click)="fillRemaining(m.key)" [disabled]="m.cur === 'bs' && !currency.hasRate()"
+                    class="text-[11px] font-bold text-[#2a23b8] bg-[#2a23b8]/10 px-2 py-1.5 rounded-lg flex-shrink-0 disabled:opacity-40">Resto</button>
+          </div>
+        </div>
+
+        <!-- Resumen pago -->
+        <div class="flex justify-between text-sm font-bold mb-1">
+          <span class="text-gray-500">Pagado</span><span class="text-gray-800">\${{ paidUsd.toFixed(2) }}</span>
+        </div>
+        <div *ngIf="remainingUsd > 0.005" class="flex justify-between text-sm font-bold mb-1">
+          <span class="text-red-500">Falta</span><span class="text-red-600">\${{ remainingUsd.toFixed(2) }}</span>
+        </div>
+        <div *ngIf="vueltoUsd > 0.005" class="flex justify-between text-sm font-bold mb-1">
+          <span class="text-emerald-600">Vuelto</span>
+          <span class="text-emerald-700">\${{ vueltoUsd.toFixed(2) }}<span *ngIf="currency.hasRate()"> · {{ currency.bsLabel(vueltoUsd) }}</span></span>
+        </div>
+
+        <button (click)="settle(session!)" [disabled]="!canSettle || working"
+                class="w-full mt-3 py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect disabled:opacity-50">
+          {{ working ? 'Registrando…' : 'Cobrar y cerrar mesa' }}
+        </button>
+        <button (click)="showCobro = false; closeSession(session!)" [disabled]="working"
+                class="w-full mt-2 py-2 text-xs font-semibold text-gray-400 press-effect">Cerrar sin cobrar</button>
       </div>
     </div>
 
@@ -215,7 +290,7 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
 })
 export class SessionDetailComponent implements OnInit, OnDestroy {
   ArrowLeft = ArrowLeft; Plus = Plus; Receipt = Receipt; CheckCircle = CheckCircle; Clock = Clock;
-  ArrowRightLeft = ArrowRightLeft; X = X; Split = Split; Printer = Printer; Trash2 = Trash2;
+  ArrowRightLeft = ArrowRightLeft; X = X; Split = Split; Printer = Printer; Trash2 = Trash2; Wallet = Wallet;
 
   sessionId = '';
   session: TableSession | null = null;
@@ -247,8 +322,100 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     private appService: AppService,
     private toast: ToastService,
     private confirm: ConfirmDialogService,
-    public currency: CurrencyService
+    public currency: CurrencyService,
+    private payments: PaymentService
   ) {}
+
+  // ── Cobro (pagos mixtos + propina) ──────────────────────────
+  showCobro = false;
+  tipMode: number | 'custom' = 0;      // 0 | 10 | 15 | 'custom'
+  tipCustom = 0;
+  payInput: Record<PaymentMethod, number> = { cash_usd: 0, cash_bs: 0, pago_movil: 0, card: 0 };
+
+  readonly methodDefs: { key: PaymentMethod; label: string; cur: 'usd' | 'bs' }[] = [
+    { key: 'cash_usd', label: 'Efectivo $', cur: 'usd' },
+    { key: 'cash_bs', label: 'Efectivo Bs', cur: 'bs' },
+    { key: 'pago_movil', label: 'Pago Móvil (Bs)', cur: 'bs' },
+    { key: 'card', label: 'Tarjeta $', cur: 'usd' }
+  ];
+
+  openCobro() {
+    this.tipMode = 0;
+    this.tipCustom = 0;
+    this.payInput = { cash_usd: 0, cash_bs: 0, pago_movil: 0, card: 0 };
+    this.showCobro = true;
+  }
+
+  get tipAmount(): number {
+    if (this.tipMode === 'custom') return Math.max(0, Number(this.tipCustom) || 0);
+    return this.total * (this.tipMode / 100);
+  }
+
+  get grandTotal(): number {
+    return this.total + this.tipAmount;
+  }
+
+  methodUsd(key: PaymentMethod): number {
+    const raw = Number(this.payInput[key]) || 0;
+    const def = this.methodDefs.find(m => m.key === key)!;
+    if (def.cur === 'usd') return raw;
+    return this.currency.rate > 0 ? raw / this.currency.rate : 0;
+  }
+
+  get paidUsd(): number {
+    return this.methodDefs.reduce((s, m) => s + this.methodUsd(m.key), 0);
+  }
+
+  get remainingUsd(): number {
+    return Math.max(0, this.grandTotal - this.paidUsd);
+  }
+
+  get vueltoUsd(): number {
+    return Math.max(0, this.paidUsd - this.grandTotal);
+  }
+
+  get canSettle(): boolean {
+    return this.paidUsd >= this.grandTotal - 0.005 && this.grandTotal > 0;
+  }
+
+  /** Rellena un método con lo que falta por pagar (en su moneda). */
+  fillRemaining(key: PaymentMethod) {
+    const def = this.methodDefs.find(m => m.key === key)!;
+    const remUsd = this.remainingUsd;
+    this.payInput[key] = def.cur === 'usd' ? +remUsd.toFixed(2) : +(remUsd * this.currency.rate).toFixed(2);
+  }
+
+  async settle(sess: TableSession) {
+    if (!this.canSettle) { this.toast.warning('El monto pagado no cubre el total'); return; }
+    this.working = true;
+    try {
+      const methods: PaymentEntry[] = this.methodDefs
+        .filter(m => (Number(this.payInput[m.key]) || 0) > 0)
+        .map(m => {
+          const raw = Number(this.payInput[m.key]) || 0;
+          const usd = this.methodUsd(m.key);
+          return { method: m.key, amountUsd: +usd.toFixed(2), amountBs: +(m.cur === 'bs' ? raw : usd * this.currency.rate).toFixed(2) };
+        });
+      await this.payments.record({
+        sessionId: sess.id,
+        tableLabel: this.tableLabel,
+        waiterName: '',
+        subtotal: this.total,
+        tip: +this.tipAmount.toFixed(2),
+        total: +this.grandTotal.toFixed(2),
+        exchangeRate: this.currency.rate,
+        methods
+      });
+      await this.sessionService.closeSession(sess);
+      this.showCobro = false;
+      this.toast.success('Cobro registrado · mesa cerrada');
+      this.router.navigate(['/mesas']);
+    } catch {
+      this.toast.error('No se pudo registrar el cobro');
+    } finally {
+      this.working = false;
+    }
+  }
 
   ngOnInit() {
     this.sessionService.start();

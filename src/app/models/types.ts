@@ -177,6 +177,28 @@ export interface RestaurantTable {
   updatedAt?: string;
 }
 
+// ── Cobros / pagos mixtos (Fase 3b) ─────────────────────────
+export type PaymentMethod = 'cash_bs' | 'cash_usd' | 'pago_movil' | 'card';
+
+export interface PaymentEntry {
+  method: PaymentMethod;
+  amountUsd: number;
+  amountBs: number;
+}
+
+export interface Payment {
+  id?: string;
+  sessionId: string | null;
+  tableLabel: string;
+  waiterName: string;
+  subtotal: number;   // USD
+  tip: number;        // USD
+  total: number;      // USD
+  exchangeRate: number;
+  methods: PaymentEntry[];
+  createdAt?: string;
+}
+
 // ── Auditoría (Fase 1e) ─────────────────────────────────────
 export interface AuditEntry {
   id: string;
