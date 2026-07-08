@@ -5,7 +5,7 @@ import {
   LucideAngularModule, X, Store, Bike, MapPin, CheckCircle, Upload, Copy, ArrowLeft
 } from 'lucide-angular';
 import { CartItem, CustomerAddress, DeliveryAddress } from '../../models/types';
-import { RestaurantConfigService, PagoMovil } from '../../services/restaurant-config.service';
+import { RestaurantConfigService, PagoMovil, DeliveryZone } from '../../services/restaurant-config.service';
 import { CustomerService } from '../../services/customer.service';
 import { OrderSupabaseService } from '../../services/order-supabase.service';
 import { AuthService } from '../../services/auth.service';
@@ -67,6 +67,16 @@ import { ToastService } from '../../services/toast.service';
 
         <div *ngIf="orderType === 'delivery'" class="space-y-3">
           <p class="text-xs font-bold text-gray-400 uppercase tracking-wide">Dirección de entrega</p>
+
+          <div *ngIf="zones.length" class="space-y-1">
+            <label class="text-xs font-semibold text-gray-500">Zona de reparto</label>
+            <select [(ngModel)]="selectedZoneName" (ngModelChange)="onZoneChange()"
+              class="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+              <option value="">Selecciona tu zona…</option>
+              <option *ngFor="let z of zones" [value]="z.name">{{ z.name }} — \${{ z.fee.toFixed(2) }}</option>
+            </select>
+          </div>
+
           <div *ngFor="let a of addresses"
             (click)="selectAddress(a)"
             class="flex items-start gap-2 p-3 rounded-xl border-2 cursor-pointer press-effect transition-all"
@@ -178,6 +188,8 @@ export class CustomerCheckoutComponent implements OnInit {
   pago: PagoMovil = { bank: '', id_number: '', phone: '', holder: '' };
   deliveryFee = 0;
   deliveryOpen = true;
+  zones: DeliveryZone[] = [];
+  selectedZoneName = '';
   reference = '';
   file: File | null = null;
   submitting = false;
@@ -197,6 +209,9 @@ export class CustomerCheckoutComponent implements OnInit {
       this.pago = c.pago_movil;
       this.deliveryFee = c.delivery_fee || 0;
       this.deliveryOpen = c.delivery_open !== false;
+      this.zones = c.delivery_zones ?? [];
+      // Con zonas, la tarifa la fija la zona elegida (arranca en 0).
+      if (this.zones.length) this.deliveryFee = 0;
     }).catch(() => {});
     this.customerSvc.loadAddresses().then(list => {
       this.addresses = list;
@@ -216,6 +231,11 @@ export class CustomerCheckoutComponent implements OnInit {
   selectAddress(a: CustomerAddress): void {
     this.selectedAddressId = a.id;
     this.addingAddress = false;
+  }
+
+  onZoneChange(): void {
+    const z = this.zones.find(x => x.name === this.selectedZoneName);
+    this.deliveryFee = z ? Number(z.fee) || 0 : 0;
   }
 
   copyPhone(): void {
@@ -241,6 +261,7 @@ export class CustomerCheckoutComponent implements OnInit {
       return;
     }
     if (this.orderType === 'delivery') {
+      if (this.zones.length && !this.selectedZoneName) { this.toast.warning('Selecciona tu zona de reparto'); return; }
       const da = this.buildDeliveryAddress();
       if (!da || !da.address) { this.toast.warning('Indica la dirección de entrega'); return; }
     }

@@ -6,7 +6,7 @@ import {
   Clock, Star, Instagram, Facebook, Smartphone, Trash2, Plus,
   Save, ChevronLeft, ChevronRight, ExternalLink, Info, Camera, Copy, CreditCard
 } from 'lucide-angular';
-import { RestaurantConfigService, RestaurantConfig, DayHours, DAY_NAMES } from '../../services/restaurant-config.service';
+import { RestaurantConfigService, RestaurantConfig, DayHours, DAY_NAMES, DeliveryZone } from '../../services/restaurant-config.service';
 import { ToastService } from '../../services/toast.service';
 
 type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
@@ -338,6 +338,32 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
             {{ form.delivery_open ? 'Abierto — se aceptan pedidos de delivery' : 'Cerrado — el cliente no puede pedir delivery' }}
           </p>
         </div>
+
+        <div class="border-t border-gray-100 pt-4">
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide">Zonas de reparto</label>
+            <button type="button" (click)="addZone()"
+              class="text-[#2a23b8] hover:text-[#2a23b8]/80 text-xs font-bold flex items-center gap-1">
+              <lucide-icon [img]="Plus" class="h-3.5 w-3.5"></lucide-icon> Agregar zona
+            </button>
+          </div>
+          <p class="text-xs text-gray-400 mb-2">Tarifa por zona (ej. Centro $1, Periferia $3). Si no defines zonas, se usa la tarifa fija de arriba.</p>
+          <div class="space-y-2">
+            <div *ngFor="let z of form.delivery_zones; let i = index" class="flex items-center gap-2">
+              <input type="text" [(ngModel)]="z.name" placeholder="Nombre de la zona"
+                class="flex-1 min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+              <div class="relative w-24 flex-shrink-0">
+                <span class="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+                <input type="number" min="0" step="0.01" [(ngModel)]="z.fee"
+                  class="w-full border border-gray-200 rounded-lg pl-5 pr-2 py-2 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+              </div>
+              <button type="button" (click)="removeZone(i)" class="text-red-400 hover:text-red-600 flex-shrink-0">
+                <lucide-icon [img]="Trash2" class="h-4 w-4"></lucide-icon>
+              </button>
+            </div>
+            <p *ngIf="!form.delivery_zones?.length" class="text-xs text-gray-400 italic">Sin zonas — se cobra la tarifa fija.</p>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -416,6 +442,7 @@ export class LandingConfigComponent implements OnInit, OnDestroy {
         timezone: c.timezone || 'America/Caracas',
         pago_movil: { ...(c.pago_movil ?? { bank: '', id_number: '', phone: '', holder: '' }) },
         delivery_fee: c.delivery_fee ?? 0,
+        delivery_zones: (c.delivery_zones ?? []).map(z => ({ ...z })),
         delivery_open: c.delivery_open !== false
       };
     });
@@ -430,6 +457,15 @@ export class LandingConfigComponent implements OnInit, OnDestroy {
         ? { ...found }
         : { day, open: '12:00', close: '23:00', closed: false };
     });
+  }
+
+  addZone(): void {
+    if (!this.form.delivery_zones) this.form.delivery_zones = [];
+    this.form.delivery_zones.push({ name: '', fee: this.form.delivery_fee ?? 0 });
+  }
+
+  removeZone(i: number): void {
+    this.form.delivery_zones?.splice(i, 1);
   }
 
   dayName(day: number): string {
@@ -503,6 +539,10 @@ export class LandingConfigComponent implements OnInit, OnDestroy {
     this.isSaving = true;
     this.saveError = '';
     try {
+      // Descarta zonas sin nombre y normaliza la tarifa.
+      this.form.delivery_zones = (this.form.delivery_zones ?? [])
+        .filter(z => z.name?.trim())
+        .map(z => ({ name: z.name.trim(), fee: Number(z.fee) || 0 }));
       await this.configService.save(this.form);
       this.toast.success('Configuración guardada');
     } catch (err: any) {

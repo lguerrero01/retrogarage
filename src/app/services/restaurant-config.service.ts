@@ -22,6 +22,12 @@ export interface PagoMovil {
   holder: string;
 }
 
+/** Zona de reparto con su tarifa (Fase 4b). */
+export interface DeliveryZone {
+  name: string;
+  fee: number;
+}
+
 export interface OpenState {
   open: boolean;
   label: string;
@@ -49,6 +55,7 @@ export interface RestaurantConfig {
   timezone: string;
   pago_movil: PagoMovil;
   delivery_fee: number;
+  delivery_zones: DeliveryZone[];  // tarifas por zona de reparto (Fase 4b); vacío = tarifa fija
   delivery_open: boolean;  // canal de delivery abierto para recibir pedidos (Fase 4a)
   exchange_rate: number;   // Bs por 1 USD (Tasa Euro); 0 = sin configurar
   iva_rate: number;        // % de IVA para la factura (VE = 16)
@@ -83,6 +90,7 @@ const DEFAULT_CONFIG: RestaurantConfig = {
   timezone: 'America/Caracas',
   pago_movil: { bank: '', id_number: '', phone: '', holder: '' },
   delivery_fee: 0,
+  delivery_zones: [],
   delivery_open: true,
   exchange_rate: 0,
   iva_rate: 16,
@@ -98,6 +106,9 @@ function normalizeConfig(data: any): RestaurantConfig {
     pago_movil: { ...DEFAULT_CONFIG.pago_movil, ...(data?.pago_movil ?? {}) },
     timezone: data?.timezone || DEFAULT_CONFIG.timezone,
     delivery_fee: Number(data?.delivery_fee ?? 0),
+    delivery_zones: Array.isArray(data?.delivery_zones)
+      ? data.delivery_zones.map((z: any) => ({ name: String(z?.name ?? ''), fee: Number(z?.fee ?? 0) }))
+      : [],
     delivery_open: data?.delivery_open !== false,
     exchange_rate: Number(data?.exchange_rate ?? 0),
     iva_rate: Number(data?.iva_rate ?? 16),
