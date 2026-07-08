@@ -25,6 +25,7 @@ interface DbMovement {
   type: InventoryMovementType;
   quantity: number;
   reason: string;
+  responsible?: string;
   created_by: string | null;
   created_at: string;
 }
@@ -65,6 +66,7 @@ function toMovement(r: DbMovement): InventoryMovement {
     type: r.type,
     quantity: Number(r.quantity),
     reason: r.reason ?? '',
+    responsible: r.responsible ?? '',
     createdBy: r.created_by,
     createdAt: r.created_at
   };
@@ -120,12 +122,13 @@ export class InventoryService {
     itemId: string,
     type: InventoryMovementType,
     quantity: number,
-    reason: string
+    reason: string,
+    responsible = ''
   ): Promise<void> {
     const uid = this.auth.getCurrentUser()?.id ?? null;
     const { error } = await supabase
       .from('inventory_movements')
-      .insert({ item_id: itemId, type, quantity, reason, created_by: uid });
+      .insert({ item_id: itemId, type, quantity, reason, responsible, created_by: uid });
     if (error) throw error;
   }
 

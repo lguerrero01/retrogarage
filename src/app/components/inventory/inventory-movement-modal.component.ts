@@ -50,11 +50,27 @@ import { InventoryItem, InventoryMovementType } from '../../models/types';
             </p>
           </div>
 
+          <!-- Motivos rápidos de merma (salida) -->
+          <div *ngIf="type === 'salida'" class="flex flex-wrap gap-2">
+            <button *ngFor="let m of mermaReasons" type="button" (click)="reason = m"
+              class="text-xs font-bold px-3 py-1.5 rounded-full press-effect"
+              [class]="reason === m ? 'bg-[#ed450d] text-white' : 'bg-gray-100 text-gray-600'">{{ m }}</button>
+          </div>
+
           <div>
             <label class="block text-sm font-semibold text-gray-700 mb-1">Motivo</label>
             <input [(ngModel)]="reason"
               class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors"
               placeholder="Compra, merma, conteo físico...">
+          </div>
+
+          <div *ngIf="type === 'salida'">
+            <label class="block text-sm font-semibold text-gray-700 mb-1">
+              Responsable <span class="text-gray-400 font-normal">(para mermas)</span>
+            </label>
+            <input [(ngModel)]="responsible"
+              class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors"
+              placeholder="Nombre de quien reporta / responsable">
           </div>
 
           <div class="flex gap-3 pt-1">
@@ -77,7 +93,7 @@ export class InventoryMovementModalComponent {
   @Input() set initialType(t: InventoryMovementType | null) {
     if (t) this.type = t;
   }
-  @Output() submitMovement = new EventEmitter<{ type: InventoryMovementType; quantity: number; reason: string }>();
+  @Output() submitMovement = new EventEmitter<{ type: InventoryMovementType; quantity: number; reason: string; responsible: string }>();
   @Output() close = new EventEmitter<void>();
 
   X = X;
@@ -88,7 +104,10 @@ export class InventoryMovementModalComponent {
   type: InventoryMovementType = 'entrada';
   quantity: number | null = null;
   reason = '';
+  responsible = '';
   saving = false;
+
+  readonly mermaReasons = ['Se quemó', 'Se venció', 'Dañado', 'Conteo físico'];
 
   get valid(): boolean {
     return this.quantity !== null && Number(this.quantity) >= 0 &&
@@ -115,7 +134,8 @@ export class InventoryMovementModalComponent {
     this.submitMovement.emit({
       type: this.type,
       quantity: Number(this.quantity),
-      reason: this.reason.trim()
+      reason: this.reason.trim(),
+      responsible: this.type === 'salida' ? this.responsible.trim() : ''
     });
   }
 }

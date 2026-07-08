@@ -221,10 +221,10 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     this.movementItem = item;
   }
 
-  async saveMovement(ev: { type: InventoryMovementType; quantity: number; reason: string }): Promise<void> {
+  async saveMovement(ev: { type: InventoryMovementType; quantity: number; reason: string; responsible: string }): Promise<void> {
     if (!this.movementItem) return;
     try {
-      await this.inventory.addMovement(this.movementItem.id, ev.type, ev.quantity, ev.reason);
+      await this.inventory.addMovement(this.movementItem.id, ev.type, ev.quantity, ev.reason, ev.responsible);
       this.toast.success('Movimiento registrado');
       this.movementItem = null;
     } catch (e: any) {

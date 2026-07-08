@@ -242,6 +242,7 @@ export interface InventoryMovement {
   type: InventoryMovementType;
   quantity: number;
   reason: string;
+  responsible?: string;
   createdBy?: string | null;
   createdAt: string;
 }

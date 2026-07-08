@@ -56,6 +56,7 @@ import { InventoryService } from '../../services/inventory.service';
                 {{ m.type }} · {{ m.quantity }}
               </p>
               <p class="text-xs text-gray-400 truncate">{{ m.reason || 'Sin motivo' }}</p>
+              <p *ngIf="m.responsible" class="text-[11px] text-[#ed450d] font-semibold truncate">Responsable: {{ m.responsible }}</p>
             </div>
             <span class="text-[11px] text-gray-400 flex-shrink-0">{{ m.createdAt | date:'dd/MM HH:mm' }}</span>
           </div>
