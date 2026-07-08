@@ -12,7 +12,6 @@ import { InventoryService } from '../../services/inventory.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
-import { PullToRefreshDirective } from '../../directives/pull-to-refresh.directive';
 import { LandingConfigComponent } from '../landing-config/landing-config.component';
 import { supabase } from '../../config/supabase.client';
 import { MenuItem, ModifierGroup, ModifierOption, RecipeIngredient, InventoryItem } from '../../models/types';
@@ -21,7 +20,7 @@ import { Subscription } from 'rxjs';
 @Component({
   selector: 'app-admin-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, SkeletonCardComponent, PullToRefreshDirective, LandingConfigComponent],
+  imports: [CommonModule, FormsModule, LucideAngularModule, SkeletonCardComponent, LandingConfigComponent],
   templateUrl: './admin-panel.component.html',
   styleUrls: ['./admin-panel.component.css']
 })
@@ -240,7 +239,6 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
     this.toast.success(`${c.name || c.email} eliminado`);
   }
 
-  onPullRefresh(done: () => void) { setTimeout(done, 1200); }
 
   staggerClass(i: number): string {
     const d = ['stagger-1','stagger-2','stagger-3','stagger-4','stagger-5','stagger-6'];

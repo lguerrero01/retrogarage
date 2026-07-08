@@ -5,7 +5,6 @@ import { MenuCardComponent } from '../menu-card/menu-card.component';
 import { CategoryFilterComponent } from '../category-filter/category-filter.component';
 import { CartSummaryComponent } from '../cart-summary/cart-summary.component';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
-import { PullToRefreshDirective } from '../../directives/pull-to-refresh.directive';
 import { AppService } from '../../services/app.service';
 import { RestaurantConfigService, DayHours, OpenState, DAY_NAMES } from '../../services/restaurant-config.service';
 import { MenuItem } from '../../models/types';
@@ -13,7 +12,7 @@ import { MenuItem } from '../../models/types';
 @Component({
   selector: 'app-menu-view',
   standalone: true,
-  imports: [CommonModule, MenuCardComponent, CategoryFilterComponent, CartSummaryComponent, SkeletonCardComponent, PullToRefreshDirective],
+  imports: [CommonModule, MenuCardComponent, CategoryFilterComponent, CartSummaryComponent, SkeletonCardComponent],
   templateUrl: './menu-view.component.html',
   styleUrls: ['./menu-view.component.css']
 })
@@ -93,11 +92,6 @@ export class MenuViewComponent implements OnInit, OnDestroy {
   onCategoryChange(category: string) {
     this.selectedCategory = category;
     this.updateFilteredItems();
-  }
-
-  onPullRefresh(done: () => void) {
-    // Forzar recarga — el realtime service ya mantiene la conexión activa
-    setTimeout(done, 1200);
   }
 
   staggerClass(index: number): string {

@@ -8,7 +8,6 @@ import { OrderCardComponent } from '../order-card/order-card.component';
 import { KitchenStatsComponent } from '../kitchen-stats/kitchen-stats.component';
 import { DailySummaryComponent } from '../daily-summary/daily-summary.component';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
-import { PullToRefreshDirective } from '../../directives/pull-to-refresh.directive';
 import { Order, OrderStatus } from '../../models/types';
 import { Subscription, combineLatest } from 'rxjs';
 
@@ -21,7 +20,7 @@ interface StatusOption {
 @Component({
   selector: 'app-kitchen-view',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, OrderCardComponent, KitchenStatsComponent, DailySummaryComponent, SkeletonCardComponent, PullToRefreshDirective],
+  imports: [CommonModule, LucideAngularModule, OrderCardComponent, KitchenStatsComponent, DailySummaryComponent, SkeletonCardComponent],
   templateUrl: './kitchen-view.component.html',
   styleUrls: ['./kitchen-view.component.css']
 })
@@ -98,7 +97,6 @@ export class KitchenViewComponent implements OnInit, OnDestroy {
     this.subscriptions.forEach(sub => sub.unsubscribe());
   }
 
-  onPullRefresh(done: () => void) { setTimeout(done, 1200); }
 
   staggerClass(i: number): string {
     const d = ['stagger-1','stagger-2','stagger-3','stagger-4','stagger-5'];
