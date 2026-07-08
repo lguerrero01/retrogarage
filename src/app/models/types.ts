@@ -177,6 +177,18 @@ export interface RestaurantTable {
   updatedAt?: string;
 }
 
+// ── Auditoría (Fase 1e) ─────────────────────────────────────
+export interface AuditEntry {
+  id: string;
+  action: string;
+  actorName: string;
+  entity: string;
+  entityId: string | null;
+  reason: string;
+  details: any;
+  createdAt: string;
+}
+
 export type InventoryMovementType = 'entrada' | 'salida' | 'ajuste';
 
 export interface InventoryItem {

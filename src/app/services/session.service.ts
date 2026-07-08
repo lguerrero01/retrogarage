@@ -189,6 +189,12 @@ export class SessionService {
     await this.tables.setStatus(primary.id, 'occupied');
   }
 
+  /** Anula una ronda ya enviada, exigiendo motivo (queda en el log de auditoría). */
+  async voidOrder(orderId: string, reason: string): Promise<void> {
+    const { error } = await supabase.rpc('void_order', { p_order_id: orderId, p_reason: reason });
+    if (error) throw error;
+  }
+
   /** Separa una mesa unida (la libera; las órdenes quedan en la principal). */
   async unmergeTable(secondary: RestaurantTable): Promise<void> {
     await this.tables.updateTable(secondary.id, { mergedInto: null, status: 'free' });

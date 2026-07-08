@@ -24,6 +24,12 @@
           <span class="hidden sm:inline">Categorías</span>
         </button>
         <button
+          (click)="goAudit()"
+          class="bg-gray-700 hover:bg-gray-800 text-white px-3 py-2.5 sm:px-4 sm:py-3 rounded-lg font-bold flex items-center space-x-2 transition-colors flex-shrink-0">
+          <lucide-icon [img]="ShieldAlert" class="h-5 w-5"></lucide-icon>
+          <span class="hidden sm:inline">Auditoría</span>
+        </button>
+        <button
           (click)="openAddForm()"
           class="bg-[#ed450d] hover:bg-[#ed450d]/90 text-white px-3 py-2.5 sm:px-6 sm:py-3 rounded-lg font-bold flex items-center space-x-2 transition-colors flex-shrink-0">
           <lucide-icon [img]="Plus" class="h-5 w-5"></lucide-icon>

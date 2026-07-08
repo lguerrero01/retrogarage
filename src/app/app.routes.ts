@@ -9,6 +9,7 @@ import { MyOrdersViewComponent } from './components/my-orders/my-orders-view.com
 import { PaymentApprovalViewComponent } from './components/payment-approval/payment-approval-view.component';
 import { TablesMapComponent } from './components/tables/tables-map.component';
 import { SessionDetailComponent } from './components/tables/session-detail.component';
+import { AuditViewComponent } from './components/audit/audit-view.component';
 import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
@@ -72,6 +73,12 @@ export const routes: Routes = [
   {
     path: 'admin',
     component: AdminPanelComponent,
+    canActivate: [authGuard],
+    data: { requiredRole: 'admin' }
+  },
+  {
+    path: 'auditoria',
+    component: AuditViewComponent,
     canActivate: [authGuard],
     data: { requiredRole: 'admin' }
   },

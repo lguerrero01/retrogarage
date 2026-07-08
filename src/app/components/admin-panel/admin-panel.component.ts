@@ -1,7 +1,8 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, Plus, Edit, Trash2, Save, X, Eye, EyeOff, Upload, Tag, ChevronDown, Check, Globe, Users } from 'lucide-angular';
+import { Router } from '@angular/router';
+import { LucideAngularModule, Plus, Edit, Trash2, Save, X, Eye, EyeOff, Upload, Tag, ChevronDown, Check, Globe, Users, ShieldAlert } from 'lucide-angular';
 import { AppService } from '../../services/app.service';
 import { ProductSupabaseService } from '../../services/product-supabase.service';
 import { CategoryService } from '../../services/category.service';
@@ -35,6 +36,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
   Check = Check;
   Globe = Globe;
   Users = Users;
+  ShieldAlert = ShieldAlert;
 
   customerCount: number | null = null;
   isLoadingCustomers = true;
@@ -77,8 +79,13 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
     private productService: ProductSupabaseService,
     private categoryService: CategoryService,
     private toast: ToastService,
-    private confirmDialog: ConfirmDialogService
+    private confirmDialog: ConfirmDialogService,
+    private router: Router
   ) {}
+
+  goAudit() {
+    this.router.navigate(['/auditoria']);
+  }
 
   ngOnInit() {
     this.subs.push(this.appService.loadingMenu$.subscribe(l => this.isLoading = l));

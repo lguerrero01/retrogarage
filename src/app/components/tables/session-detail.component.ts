@@ -2,7 +2,8 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, combineLatest } from 'rxjs';
-import { LucideAngularModule, ArrowLeft, Plus, Receipt, CheckCircle, Clock, ArrowRightLeft, X, Split, Printer } from 'lucide-angular';
+import { FormsModule } from '@angular/forms';
+import { LucideAngularModule, ArrowLeft, Plus, Receipt, CheckCircle, Clock, ArrowRightLeft, X, Split, Printer, Trash2 } from 'lucide-angular';
 import { SessionService } from '../../services/session.service';
 import { TableService } from '../../services/table.service';
 import { AppService } from '../../services/app.service';
@@ -13,7 +14,7 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
 @Component({
   selector: 'app-session-detail',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule],
   template: `
     <div class="max-w-2xl mx-auto px-4 pt-4 pb-32">
 
@@ -65,6 +66,10 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
               <button (click)="openMove(round)"
                       class="flex items-center gap-1 text-[11px] font-bold text-[#2a23b8] bg-[#2a23b8]/10 px-2 py-0.5 rounded-full press-effect">
                 <lucide-icon [img]="ArrowRightLeft" class="h-3 w-3"></lucide-icon>Mover
+              </button>
+              <button (click)="openVoid(round)"
+                      class="flex items-center gap-1 text-[11px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full press-effect">
+                <lucide-icon [img]="Trash2" class="h-3 w-3"></lucide-icon>Anular
               </button>
               <span class="text-xs font-bold px-2 py-0.5 rounded-full" [class]="statusPill(round.status)">{{ statusLabel(round.status) }}</span>
             </div>
@@ -127,6 +132,32 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
       </div>
     </div>
 
+    <!-- Modal: anular ronda con motivo -->
+    <div *ngIf="voidingOrder" (click)="voidingOrder = null"
+         class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div (click)="$event.stopPropagation()"
+           class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slideUp">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-lg font-black text-gray-900">Anular ronda</h2>
+          <button (click)="voidingOrder = null" class="text-gray-400 press-effect">
+            <lucide-icon [img]="X" class="h-6 w-6"></lucide-icon>
+          </button>
+        </div>
+        <p class="text-xs text-gray-500 mb-3">Se registrará quién anula y el motivo. Esta acción no se puede deshacer.</p>
+        <div class="flex flex-wrap gap-2 mb-3">
+          <button *ngFor="let r of voidReasons" (click)="voidReason = r"
+                  class="text-xs font-bold px-3 py-1.5 rounded-full press-effect"
+                  [class]="voidReason === r ? 'bg-[#ed450d] text-white' : 'bg-gray-100 text-gray-600'">{{ r }}</button>
+        </div>
+        <input [(ngModel)]="voidReason" placeholder="Motivo…"
+               class="w-full mb-4 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#ed450d] outline-none font-semibold">
+        <button (click)="confirmVoid()" [disabled]="!voidReason.trim() || working"
+                class="w-full py-3 rounded-xl bg-red-600 text-white font-bold press-effect disabled:opacity-50">
+          {{ working ? 'Anulando…' : 'Anular ronda' }}
+        </button>
+      </div>
+    </div>
+
     <!-- Dividir cuenta -->
     <div *ngIf="showSplit" class="fixed inset-0 z-50 bg-white flex flex-col">
       <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
@@ -179,7 +210,7 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
 })
 export class SessionDetailComponent implements OnInit, OnDestroy {
   ArrowLeft = ArrowLeft; Plus = Plus; Receipt = Receipt; CheckCircle = CheckCircle; Clock = Clock;
-  ArrowRightLeft = ArrowRightLeft; X = X; Split = Split; Printer = Printer;
+  ArrowRightLeft = ArrowRightLeft; X = X; Split = Split; Printer = Printer; Trash2 = Trash2;
 
   sessionId = '';
   session: TableSession | null = null;
@@ -195,6 +226,11 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   showSplit = false;
   splitAccounts = 2;
   splitUnits: { id: number; name: string; price: number; acct: number }[] = [];
+
+  // Anular ronda (auditoría)
+  voidingOrder: Order | null = null;
+  voidReason = '';
+  readonly voidReasons = ['Error de tipeo', 'Cliente canceló', 'Producto agotado', 'Otro'];
 
   private subs: Subscription[] = [];
 
@@ -277,6 +313,30 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
       customerName: sess.customerName
     });
     this.router.navigate(['/menu']);
+  }
+
+  // ── Anular ronda con motivo (auditoría) ─────────────────────
+
+  openVoid(order: Order) {
+    this.voidingOrder = order;
+    this.voidReason = '';
+  }
+
+  async confirmVoid() {
+    const order = this.voidingOrder;
+    const reason = this.voidReason.trim();
+    if (!order || !reason) return;
+    this.working = true;
+    try {
+      await this.sessionService.voidOrder(order.id, reason);
+      this.voidingOrder = null;
+      this.toast.success('Ronda anulada y registrada');
+      if (this.rounds.length <= 1) this.router.navigate(['/mesas']);
+    } catch {
+      this.toast.error('No se pudo anular la ronda');
+    } finally {
+      this.working = false;
+    }
   }
 
   // ── Dividir cuenta ──────────────────────────────────────────
