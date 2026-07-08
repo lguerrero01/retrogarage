@@ -247,6 +247,13 @@ export class RestaurantConfigService {
     await this.save({ gallery_images: gallery });
   }
 
+  /** Abre/cierra el canal de delivery vía RPC (admin/cajera) y refresca el estado. */
+  async setDeliveryOpen(open: boolean): Promise<void> {
+    const { error } = await supabase.rpc('set_delivery_open', { p_open: open });
+    if (error) throw error;
+    this.configSubject.next({ ...this.configSubject.value, delivery_open: open });
+  }
+
   get snapshot(): RestaurantConfig {
     return this.configSubject.value;
   }

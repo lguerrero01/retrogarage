@@ -13,6 +13,7 @@ import { AuditViewComponent } from './components/audit/audit-view.component';
 import { CajaViewComponent } from './components/caja/caja-view.component';
 import { FiadoViewComponent } from './components/fiado/fiado-view.component';
 import { CuentasViewComponent } from './components/cuentas/cuentas-view.component';
+import { DespachoViewComponent } from './components/despacho/despacho-view.component';
 import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
@@ -88,6 +89,12 @@ export const routes: Routes = [
   {
     path: 'caja',
     component: CajaViewComponent,
+    canActivate: [authGuard],
+    data: { requiredRole: 'cashier' }
+  },
+  {
+    path: 'despacho',
+    component: DespachoViewComponent,
     canActivate: [authGuard],
     data: { requiredRole: 'cashier' }
   },
