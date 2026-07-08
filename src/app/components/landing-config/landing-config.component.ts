@@ -315,6 +315,13 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
         </div>
 
         <div class="border-t border-gray-100 pt-4">
+          <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">WhatsApp del negocio</label>
+          <input type="tel" [(ngModel)]="form.whatsapp_number" placeholder="584121234567 (código país + número)"
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+          <p class="text-xs text-gray-400 mt-1">Solo dígitos con código de país. El cliente enviará su pedido aquí por WhatsApp.</p>
+        </div>
+
+        <div class="border-t border-gray-100 pt-4">
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Tarifa de delivery (USD)</label>
           <input type="number" min="0" step="0.01" [(ngModel)]="form.delivery_fee"
             class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
@@ -443,7 +450,8 @@ export class LandingConfigComponent implements OnInit, OnDestroy {
         pago_movil: { ...(c.pago_movil ?? { bank: '', id_number: '', phone: '', holder: '' }) },
         delivery_fee: c.delivery_fee ?? 0,
         delivery_zones: (c.delivery_zones ?? []).map(z => ({ ...z })),
-        delivery_open: c.delivery_open !== false
+        delivery_open: c.delivery_open !== false,
+        whatsapp_number: c.whatsapp_number ?? ''
       };
     });
   }

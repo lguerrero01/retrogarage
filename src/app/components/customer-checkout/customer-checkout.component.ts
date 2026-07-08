@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
-  LucideAngularModule, X, Store, Bike, MapPin, CheckCircle, Upload, Copy, ArrowLeft, Navigation
+  LucideAngularModule, X, Store, Bike, MapPin, CheckCircle, Upload, Copy, ArrowLeft, Navigation, MessageCircle
 } from 'lucide-angular';
 import { CartItem, CustomerAddress, DeliveryAddress } from '../../models/types';
 import { RestaurantConfigService, PagoMovil, DeliveryZone } from '../../services/restaurant-config.service';
@@ -172,6 +172,11 @@ import { ToastService } from '../../services/toast.service';
           Tu pago está <strong>en revisión</strong>. Te avisaremos cuando sea aprobado y tu pedido pase a cocina.
           Puedes seguir el estado en "Mis pedidos".
         </p>
+        <button *ngIf="hasWhatsapp" (click)="sendWhatsApp()"
+          class="w-full bg-[#25D366] hover:bg-[#25D366]/90 text-white py-3 rounded-xl font-bold press-effect transition-colors flex items-center justify-center gap-2">
+          <lucide-icon [img]="MessageCircle" class="h-5 w-5"></lucide-icon>
+          Enviar pedido por WhatsApp
+        </button>
         <button (click)="close.emit()"
           class="w-full bg-[#2a23b8] hover:bg-[#2a23b8]/90 text-white py-3 rounded-xl font-bold press-effect transition-colors">
           Entendido
@@ -186,7 +191,7 @@ export class CustomerCheckoutComponent implements OnInit {
   @Output() close = new EventEmitter<void>();
 
   X = X; Store = Store; Bike = Bike; MapPin = MapPin;
-  CheckCircle = CheckCircle; Upload = Upload; Copy = Copy; ArrowLeft = ArrowLeft; Navigation = Navigation;
+  CheckCircle = CheckCircle; Upload = Upload; Copy = Copy; ArrowLeft = ArrowLeft; Navigation = Navigation; MessageCircle = MessageCircle;
 
   step: 'type' | 'pay' | 'done' = 'type';
   orderType: 'dine-in-customer' | 'delivery' = 'dine-in-customer';
@@ -205,9 +210,11 @@ export class CustomerCheckoutComponent implements OnInit {
   deliveryOpen = true;
   zones: DeliveryZone[] = [];
   selectedZoneName = '';
+  whatsappNumber = '';
   reference = '';
   file: File | null = null;
   submitting = false;
+  waMessage = '';
 
   constructor(
     private config: RestaurantConfigService,
@@ -225,6 +232,7 @@ export class CustomerCheckoutComponent implements OnInit {
       this.deliveryFee = c.delivery_fee || 0;
       this.deliveryOpen = c.delivery_open !== false;
       this.zones = c.delivery_zones ?? [];
+      this.whatsappNumber = (c.whatsapp_number ?? '').replace(/\D/g, '');
       // Con zonas, la tarifa la fija la zona elegida (arranca en 0).
       if (this.zones.length) this.deliveryFee = 0;
     }).catch(() => {});
@@ -283,6 +291,41 @@ export class CustomerCheckoutComponent implements OnInit {
     this.file = (e.target as HTMLInputElement).files?.[0] ?? null;
   }
 
+  get hasWhatsapp(): boolean {
+    return !!this.whatsappNumber;
+  }
+
+  /** Arma el resumen del pedido para enviarlo por WhatsApp al negocio. */
+  private buildWaMessage(orderId: string, da: DeliveryAddress | null): string {
+    const lines: string[] = [];
+    lines.push(`Hola! Nuevo pedido #${orderId.slice(-6)}`);
+    lines.push(`Cliente: ${this.name.trim()} (${this.phone.trim()})`);
+    lines.push(this.orderType === 'delivery' ? 'Tipo: A domicilio' : 'Tipo: Comer en el local');
+    lines.push('');
+    lines.push('Pedido:');
+    for (const i of this.cart) {
+      lines.push(`• ${i.quantity}x ${i.name} — $${(i.price * i.quantity).toFixed(2)}`);
+    }
+    if (this.orderType === 'delivery') {
+      lines.push('');
+      lines.push(`Envío: $${this.deliveryFee.toFixed(2)}`);
+      if (da?.address) lines.push(`Dirección: ${da.address}`);
+      if (da?.reference) lines.push(`Referencia: ${da.reference}`);
+      if (da?.mapUrl) lines.push(`Ubicación: ${da.mapUrl}`);
+    }
+    lines.push('');
+    lines.push(`Total: $${this.grandTotal.toFixed(2)}`);
+    lines.push(`Pago Móvil ref: ${this.reference.trim()}`);
+    lines.push('(Comprobante ya enviado en la app)');
+    return lines.join('\n');
+  }
+
+  sendWhatsApp(): void {
+    if (!this.whatsappNumber) return;
+    const url = `https://wa.me/${this.whatsappNumber}?text=${encodeURIComponent(this.waMessage)}`;
+    window.open(url, '_blank');
+  }
+
   private buildDeliveryAddress(): DeliveryAddress | null {
     if (this.orderType !== 'delivery') return null;
     if (this.selectedAddressId && !this.addingAddress) {
@@ -330,6 +373,7 @@ export class CustomerCheckoutComponent implements OnInit {
       );
       const uid = this.auth.getCurrentUser()!.id;
       await this.orderSvc.submitPaymentProof(order.id, this.file, this.reference.trim(), uid);
+      this.waMessage = this.buildWaMessage(order.id, da);
       this.app.clearCart();
       // No cerrar la hoja del carrito aquí: destruiría este modal antes
       // de mostrar la confirmación. Se cierra al pulsar "Entendido".
