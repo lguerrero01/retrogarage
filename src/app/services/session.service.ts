@@ -117,6 +117,49 @@ export class SessionService {
     return session;
   }
 
+  /** Devuelve la sesión abierta de una mesa o crea una nueva (sin fijarla como activa). */
+  async ensureSession(table: RestaurantTable): Promise<TableSession> {
+    const existing = this.sessionForTable(table.id);
+    if (existing) return existing;
+    const waiterId = this.auth.getCurrentUser()?.id ?? null;
+    const { data, error } = await supabase
+      .from('table_sessions')
+      .insert({ table_id: table.id, waiter_id: waiterId, status: 'open', guest_count: 1, customer_name: '' })
+      .select()
+      .single();
+    if (error) throw error;
+    await this.tables.setStatus(table.id, 'occupied');
+    return toSession(data as DbSession);
+  }
+
+  /** Mueve una ronda (orden) a otra mesa; cierra la mesa de origen si queda vacía. */
+  async moveOrder(order: Order, targetTable: RestaurantTable): Promise<void> {
+    const target = await this.ensureSession(targetTable);
+    const tableNum = parseInt((targetTable.label || '').replace(/\D/g, ''), 10) || 0;
+
+    const { error } = await supabase
+      .from('orders')
+      .update({ session_id: target.id, table_id: targetTable.id, table_number: tableNum })
+      .eq('id', order.id);
+    if (error) throw error;
+
+    // Si la mesa de origen se queda sin rondas, ciérrala y libérala.
+    const srcSessionId = order.sessionId;
+    const srcTableId = order.tableId;
+    if (srcSessionId && srcSessionId !== target.id) {
+      const remaining = this.app.getCurrentOrders()
+        .filter(o => o.sessionId === srcSessionId && o.id !== order.id);
+      if (!remaining.length) {
+        await supabase
+          .from('table_sessions')
+          .update({ status: 'closed', closed_at: new Date().toISOString() })
+          .eq('id', srcSessionId);
+        if (srcTableId) await this.tables.setStatus(srcTableId, 'free');
+        if (this.activeSubject.value?.sessionId === srcSessionId) this.clearActive();
+      }
+    }
+  }
+
   /** Marca la cuenta como "esperando pago" (mesa en amarillo). */
   async requestBill(session: TableSession): Promise<void> {
     const { error } = await supabase

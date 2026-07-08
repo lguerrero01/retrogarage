@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, combineLatest } from 'rxjs';
-import { LucideAngularModule, ArrowLeft, Plus, Receipt, CheckCircle, Clock } from 'lucide-angular';
+import { LucideAngularModule, ArrowLeft, Plus, Receipt, CheckCircle, Clock, ArrowRightLeft, X } from 'lucide-angular';
 import { SessionService } from '../../services/session.service';
 import { TableService } from '../../services/table.service';
 import { AppService } from '../../services/app.service';
@@ -61,7 +61,13 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
         <div *ngFor="let round of rounds; let i = index" class="bg-white border border-gray-100 rounded-2xl p-4 mb-3 shadow-sm">
           <div class="flex items-center justify-between mb-2">
             <span class="text-xs font-bold text-gray-500 uppercase">Ronda {{ i + 1 }} · {{ round.timestamp | date:'HH:mm' }}</span>
-            <span class="text-xs font-bold px-2 py-0.5 rounded-full" [class]="statusPill(round.status)">{{ statusLabel(round.status) }}</span>
+            <div class="flex items-center gap-2">
+              <button (click)="openMove(round)"
+                      class="flex items-center gap-1 text-[11px] font-bold text-[#2a23b8] bg-[#2a23b8]/10 px-2 py-0.5 rounded-full press-effect">
+                <lucide-icon [img]="ArrowRightLeft" class="h-3 w-3"></lucide-icon>Mover
+              </button>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full" [class]="statusPill(round.status)">{{ statusLabel(round.status) }}</span>
+            </div>
           </div>
           <div *ngFor="let it of round.items" class="flex justify-between text-sm py-0.5">
             <span class="text-gray-700"><span class="font-bold">{{ it.quantity }}×</span> {{ it.name }}</span>
@@ -92,10 +98,35 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
         </button>
       </div>
     </div>
+
+    <!-- Modal: mover ronda a otra mesa -->
+    <div *ngIf="movingOrder" (click)="movingOrder = null"
+         class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div (click)="$event.stopPropagation()"
+           class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slideUp">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-black text-gray-900">Mover ronda a…</h2>
+          <button (click)="movingOrder = null" class="text-gray-400 press-effect">
+            <lucide-icon [img]="X" class="h-6 w-6"></lucide-icon>
+          </button>
+        </div>
+        <p class="text-xs text-gray-500 mb-3">Elige la mesa destino. Si la mesa actual queda vacía, se cierra sola.</p>
+        <div class="grid grid-cols-3 gap-2 max-h-72 overflow-y-auto">
+          <button *ngFor="let t of moveTargets" (click)="moveTo(t)" [disabled]="working"
+                  class="flex flex-col items-center justify-center gap-0.5 h-20 rounded-xl border-2 press-effect disabled:opacity-50"
+                  [class]="t.status === 'free' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'">
+            <span class="font-black text-sm">{{ t.label }}</span>
+            <span class="text-[10px] font-bold uppercase">{{ t.status === 'free' ? 'Libre' : 'Ocupada' }}</span>
+          </button>
+        </div>
+        <p *ngIf="moveTargets.length === 0" class="text-sm text-gray-400 text-center py-4">No hay otras mesas disponibles.</p>
+      </div>
+    </div>
   `
 })
 export class SessionDetailComponent implements OnInit, OnDestroy {
   ArrowLeft = ArrowLeft; Plus = Plus; Receipt = Receipt; CheckCircle = CheckCircle; Clock = Clock;
+  ArrowRightLeft = ArrowRightLeft; X = X;
 
   sessionId = '';
   session: TableSession | null = null;
@@ -104,6 +135,8 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   total = 0;
   openedAgo = '';
   working = false;
+  allTables: RestaurantTable[] = [];
+  movingOrder: Order | null = null;
 
   private subs: Subscription[] = [];
 
@@ -128,6 +161,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
         this.appService.orders$,
         this.tableService.tables$
       ]).subscribe(([sessions, orders, tables]) => {
+        this.allTables = tables;
         this.session = sessions.find(s => s.id === this.sessionId) ?? null;
         this.rounds = orders
           .filter(o => o.sessionId === this.sessionId)
@@ -146,6 +180,34 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
 
   back() {
     this.router.navigate(['/mesas']);
+  }
+
+  // ── Mover ronda a otra mesa ─────────────────────────────────
+
+  get moveTargets(): RestaurantTable[] {
+    const currentTableId = this.session?.tableId;
+    return this.allTables.filter(t => t.id !== currentTableId && t.status !== 'dirty');
+  }
+
+  openMove(order: Order) {
+    this.movingOrder = order;
+  }
+
+  async moveTo(target: RestaurantTable) {
+    if (!this.movingOrder) return;
+    const order = this.movingOrder;
+    this.movingOrder = null;
+    this.working = true;
+    try {
+      await this.sessionService.moveOrder(order, target);
+      this.toast.success(`Ronda movida a ${target.label}`);
+      // Si la cuenta actual se quedó vacía, volver al mapa
+      if (this.rounds.length <= 1) this.router.navigate(['/mesas']);
+    } catch {
+      this.toast.error('No se pudo mover la ronda');
+    } finally {
+      this.working = false;
+    }
   }
 
   addRound(sess: TableSession) {
