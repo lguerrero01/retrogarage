@@ -20,6 +20,14 @@ export interface SelectedModifier {
   price: number;
 }
 
+// Ingrediente de la receta: consumo de inventario por unidad vendida.
+export interface RecipeIngredient {
+  itemId: string;
+  itemName: string;
+  qty: number;
+  unit?: string;
+}
+
 export interface MenuItem {
   id: string;
   name: string;
@@ -31,6 +39,7 @@ export interface MenuItem {
   customizable?: boolean;
   ingredients?: string[];
   modifierGroups?: ModifierGroup[];
+  recipe?: RecipeIngredient[];
 }
 
 export interface CartItem extends MenuItem {

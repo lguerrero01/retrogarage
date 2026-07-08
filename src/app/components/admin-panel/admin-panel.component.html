@@ -471,6 +471,38 @@
             </div>
           </div>
 
+          <!-- Receta (consumo de inventario al vender) -->
+          <div class="border-t pt-4">
+            <div class="flex items-center justify-between mb-2">
+              <label class="block text-sm font-medium text-gray-700">
+                Receta <span class="text-gray-400 font-normal">(descuenta inventario al vender)</span>
+              </label>
+              <button type="button" (click)="addRecipeItem()"
+                      class="flex items-center gap-1 text-xs font-bold text-[#ed450d] bg-[#ed450d]/10 px-2.5 py-1.5 rounded-lg">
+                <lucide-icon [img]="Plus" class="h-3.5 w-3.5"></lucide-icon> Insumo
+              </button>
+            </div>
+
+            <p *ngIf="inventoryItems.length === 0" class="text-xs text-gray-400 mb-2">
+              No hay insumos en el inventario todavía. Créalos en la sección Inventario.
+            </p>
+
+            <div *ngFor="let ing of recipe; let ri = index" class="flex items-center gap-2 mb-2">
+              <select [(ngModel)]="ing.itemId" [name]="'rec-item-'+ri" (ngModelChange)="onRecipeItemChange(ing)"
+                      class="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                <option value="">Seleccionar insumo…</option>
+                <option *ngFor="let inv of inventoryItems" [value]="inv.id">{{ inv.name }} ({{ inv.unit }})</option>
+              </select>
+              <input type="number" min="0" step="0.01" [(ngModel)]="ing.qty" [name]="'rec-qty-'+ri"
+                     placeholder="Cant."
+                     class="w-20 px-2 py-2 border border-gray-300 rounded-lg text-sm">
+              <span class="text-xs text-gray-400 w-10">{{ ing.unit }}</span>
+              <button type="button" (click)="removeRecipeItem(ri)" class="text-gray-400 p-1 hover:text-red-500">
+                <lucide-icon [img]="X" class="h-4 w-4"></lucide-icon>
+              </button>
+            </div>
+          </div>
+
           <!-- Image preview -->
           <div *ngIf="formData.image" class="border-t pt-4">
             <label class="block text-sm font-medium text-gray-700 mb-2">Vista previa</label>

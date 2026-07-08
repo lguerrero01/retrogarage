@@ -8,13 +8,14 @@ import { ProductSupabaseService } from '../../services/product-supabase.service'
 import { CategoryService } from '../../services/category.service';
 import { CurrencyService } from '../../services/currency.service';
 import { RestaurantConfigService } from '../../services/restaurant-config.service';
+import { InventoryService } from '../../services/inventory.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
 import { PullToRefreshDirective } from '../../directives/pull-to-refresh.directive';
 import { LandingConfigComponent } from '../landing-config/landing-config.component';
 import { supabase } from '../../config/supabase.client';
-import { MenuItem, ModifierGroup, ModifierOption } from '../../models/types';
+import { MenuItem, ModifierGroup, ModifierOption, RecipeIngredient, InventoryItem } from '../../models/types';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -84,8 +85,11 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
     private confirmDialog: ConfirmDialogService,
     private router: Router,
     public currency: CurrencyService,
-    private configService: RestaurantConfigService
+    private configService: RestaurantConfigService,
+    private inventory: InventoryService
   ) {}
+
+  inventoryItems: InventoryItem[] = [];
 
   rateInput: number | null = null;
   isSavingRate = false;
@@ -111,6 +115,8 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.configService.load().catch(() => {});
+    this.inventory.start();
+    this.subs.push(this.inventory.items$.subscribe(i => (this.inventoryItems = i)));
     this.subs.push(this.appService.loadingMenu$.subscribe(l => this.isLoading = l));
 
     this.subs.push(this.appService.menuItems$.subscribe(items => {
@@ -290,8 +296,12 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
 
   editItem(item: MenuItem) {
     this.editingItem = item;
-    // Copia profunda de los grupos para no mutar el item en la lista
-    this.formData = { ...item, modifierGroups: this.cloneGroups(item.modifierGroups) };
+    // Copia profunda de los grupos y receta para no mutar el item en la lista
+    this.formData = {
+      ...item,
+      modifierGroups: this.cloneGroups(item.modifierGroups),
+      recipe: (item.recipe ?? []).map(r => ({ ...r }))
+    };
     this.ingredientsText = item.ingredients?.join('\n') ?? '';
     this.saveError = '';
     this.showForm = true;
@@ -340,6 +350,26 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
     if (group.required && group.min < 1) group.min = 1;
   }
 
+  // --- Editor de receta (consumo de inventario) ---
+
+  get recipe(): RecipeIngredient[] {
+    if (!this.formData.recipe) this.formData.recipe = [];
+    return this.formData.recipe;
+  }
+
+  addRecipeItem() {
+    this.recipe.push({ itemId: '', itemName: '', qty: 0, unit: '' });
+  }
+
+  removeRecipeItem(i: number) {
+    this.recipe.splice(i, 1);
+  }
+
+  onRecipeItemChange(ing: RecipeIngredient) {
+    const it = this.inventoryItems.find(x => x.id === ing.itemId);
+    if (it) { ing.itemName = it.name; ing.unit = it.unit; }
+  }
+
   async toggleAvailability(item: MenuItem) {
     try {
       await this.productService.update(item.id, { available: !item.available });
@@ -386,6 +416,11 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
       .map(g => ({ ...g, name: g.name.trim(), options: g.options.filter(o => o.name.trim()).map(o => ({ name: o.name.trim(), price: Number(o.price) || 0 })) }))
       .filter(g => g.name && g.options.length);
 
+    // Limpia la receta (ingredientes sin ítem o cantidad)
+    const recipe = (this.formData.recipe ?? [])
+      .filter(r => r.itemId && (Number(r.qty) || 0) > 0)
+      .map(r => ({ itemId: r.itemId, itemName: r.itemName, qty: Number(r.qty), unit: r.unit ?? '' }));
+
     const payload: Partial<MenuItem> = {
       ...this.formData,
       name: this.formData.name!.trim(),
@@ -394,6 +429,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
       image: this.formData.image?.trim() || '',
       ingredients,
       modifierGroups,
+      recipe,
       customizable: ingredients.length > 0 || modifierGroups.length > 0
     };
 
@@ -471,7 +507,8 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
       available: true,
       customizable: false,
       ingredients: [],
-      modifierGroups: []
+      modifierGroups: [],
+      recipe: []
     };
   }
 }

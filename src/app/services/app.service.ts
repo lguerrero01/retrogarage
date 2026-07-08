@@ -33,6 +33,7 @@ interface DbProduct {
   is_available: boolean;
   category: string;
   modifier_groups?: MenuItem['modifierGroups'];
+  recipe?: MenuItem['recipe'];
 }
 
 function dbProductToMenuItem(p: DbProduct): MenuItem {
@@ -47,7 +48,8 @@ function dbProductToMenuItem(p: DbProduct): MenuItem {
     available: p.is_available ?? true,
     customizable: (p.ingredients?.length ?? 0) > 0 || groups.length > 0,
     ingredients: p.ingredients ?? [],
-    modifierGroups: groups
+    modifierGroups: groups,
+    recipe: p.recipe ?? []
   };
 }
 
