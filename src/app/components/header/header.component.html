@@ -70,6 +70,13 @@
             <span class="hidden sm:inline text-sm">Caja</span>
           </button>
           <button *ngIf="canAccessAdmin"
+            (click)="goToCuentas()"
+            title="Cuentas"
+            class="flex items-center space-x-1.5 bg-[#fac20a] text-[#2a23b8] hover:bg-[#fac20a]/90 px-2.5 py-2 sm:px-4 rounded-lg font-medium transition-colors">
+            <lucide-icon [img]="Landmark" class="h-4 w-4"></lucide-icon>
+            <span class="hidden sm:inline text-sm">Cuentas</span>
+          </button>
+          <button *ngIf="canAccessAdmin"
             (click)="goToAdmin()"
             title="Admin"
             class="flex items-center space-x-1.5 bg-[#fac20a] text-[#2a23b8] hover:bg-[#fac20a]/90 px-2.5 py-2 sm:px-4 rounded-lg font-medium transition-colors">

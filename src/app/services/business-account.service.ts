@@ -1,0 +1,53 @@
+import { Injectable } from '@angular/core';
+import { supabase } from '../config/supabase.client';
+import { BusinessAccount, AccountKind, AccountCurrency } from '../models/types';
+
+function toAccount(r: any): BusinessAccount {
+  return {
+    id: r.id,
+    name: r.name ?? '',
+    kind: r.kind,
+    currency: r.currency,
+    balance: Number(r.balance ?? 0),
+    active: r.active ?? true,
+    createdAt: r.created_at
+  };
+}
+
+@Injectable({ providedIn: 'root' })
+export class BusinessAccountService {
+  async list(): Promise<BusinessAccount[]> {
+    const { data, error } = await supabase
+      .from('business_accounts')
+      .select('*')
+      .order('created_at');
+    if (error) throw error;
+    return (data as any[]).map(toAccount);
+  }
+
+  async create(name: string, kind: AccountKind, currency: AccountCurrency, opening: number): Promise<BusinessAccount> {
+    const { data, error } = await supabase
+      .from('business_accounts')
+      .insert({ name, kind, currency, balance: opening })
+      .select()
+      .single();
+    if (error) throw error;
+    return toAccount(data);
+  }
+
+  /** Depósito / retiro / gasto sobre una cuenta. */
+  async move(accountId: string, type: 'deposit' | 'withdrawal' | 'expense', amount: number, note: string): Promise<void> {
+    const { error } = await supabase.rpc('account_move', {
+      p_account_id: accountId, p_type: type, p_amount: amount, p_note: note
+    });
+    if (error) throw error;
+  }
+
+  /** Transferencia entre cuentas de la misma moneda. */
+  async transfer(fromId: string, toId: string, amount: number, note: string): Promise<void> {
+    const { error } = await supabase.rpc('account_transfer', {
+      p_from: fromId, p_to: toId, p_amount: amount, p_note: note
+    });
+    if (error) throw error;
+  }
+}

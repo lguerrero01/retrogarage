@@ -224,6 +224,30 @@ export interface CreditCustomer {
   createdAt?: string;
 }
 
+// ── Cuentas del negocio / tesorería (Fase 5d) ───────────────
+export type AccountKind = 'bank' | 'cash' | 'mobile' | 'other';
+export type AccountCurrency = 'USD' | 'BS';
+
+export interface BusinessAccount {
+  id: string;
+  name: string;
+  kind: AccountKind;
+  currency: AccountCurrency;
+  balance: number;
+  active: boolean;
+  createdAt?: string;
+}
+
+export interface AccountTransaction {
+  id: string;
+  accountId: string;
+  type: 'deposit' | 'withdrawal' | 'expense' | 'transfer_in' | 'transfer_out';
+  amount: number;
+  note: string;
+  counterpartId?: string | null;
+  createdAt?: string;
+}
+
 export interface AuthState {
   isAuthenticated: boolean;
   user: User | null;

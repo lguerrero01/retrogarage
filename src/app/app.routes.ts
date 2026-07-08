@@ -12,6 +12,7 @@ import { SessionDetailComponent } from './components/tables/session-detail.compo
 import { AuditViewComponent } from './components/audit/audit-view.component';
 import { CajaViewComponent } from './components/caja/caja-view.component';
 import { FiadoViewComponent } from './components/fiado/fiado-view.component';
+import { CuentasViewComponent } from './components/cuentas/cuentas-view.component';
 import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
@@ -95,6 +96,12 @@ export const routes: Routes = [
     component: FiadoViewComponent,
     canActivate: [authGuard],
     data: { requiredRole: 'staff' }
+  },
+  {
+    path: 'cuentas',
+    component: CuentasViewComponent,
+    canActivate: [authGuard],
+    data: { requiredRole: 'admin' }
   },
   {
     path: '**',
