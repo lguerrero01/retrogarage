@@ -186,6 +186,35 @@ export interface CashMovement {
   createdAt?: string;
 }
 
+// ── Reporte X/Z de caja (Fase 5c) ───────────────────────────
+export interface CashReportMethodLine {
+  method: string;       // PaymentMethod ('cash_usd' | 'cash_bs' | ...)
+  amountUsd: number;
+  count: number;
+}
+
+export interface CashReport {
+  id: string;
+  cashierName: string;
+  status: 'open' | 'closed';
+  openedAt: string;
+  closedAt?: string | null;
+  baseAmount: number;
+  exchangeRate: number;
+  byMethod: CashReportMethodLine[];
+  salesTotal: number;
+  tipsTotal: number;
+  txCount: number;
+  cashIn: number;
+  cashOut: number;
+  expectedCash: number;
+  countedUsd: number;
+  countedBs: number;
+  countedPos: number;
+  countedCash: number;
+  differential: number;
+}
+
 export interface CreditCustomer {
   id: string;
   name: string;

@@ -1,12 +1,12 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, Wallet, Plus, Minus, Lock, Unlock, X, TrendingUp, TrendingDown } from 'lucide-angular';
+import { LucideAngularModule, Wallet, Plus, Minus, Lock, Unlock, X, TrendingUp, TrendingDown, FileText } from 'lucide-angular';
 import { CashRegisterService } from '../../services/cash-register.service';
 import { CurrencyService } from '../../services/currency.service';
 import { ToastService } from '../../services/toast.service';
 import { AuthService } from '../../services/auth.service';
-import { CashRegister, CashMovement } from '../../models/types';
+import { CashRegister, CashMovement, CashReport } from '../../models/types';
 
 @Component({
   selector: 'app-caja-view',
@@ -92,8 +92,13 @@ import { CashRegister, CashMovement } from '../../models/types';
           </span>
         </div>
 
+        <button (click)="openReport(reg.id, 'X')"
+          class="w-full mt-3 flex items-center justify-center gap-2 py-3 rounded-xl bg-white border-2 border-[#2a23b8] text-[#2a23b8] font-bold press-effect">
+          <lucide-icon [img]="FileText" class="h-5 w-5"></lucide-icon>Ver corte X (lectura)
+        </button>
+
         <button (click)="showClose = true"
-          class="w-full mt-3 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect">
+          class="w-full mt-2 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect">
           <lucide-icon [img]="Lock" class="h-5 w-5"></lucide-icon>Cerrar caja (cuadre ciego)
         </button>
       </ng-container>
@@ -115,6 +120,10 @@ import { CashRegister, CashMovement } from '../../models/types';
             <span>Contado \${{ r.countedCash.toFixed(2) }}</span>
             <span>POS \${{ r.countedPos.toFixed(2) }}</span>
           </div>
+          <button (click)="openReport(r.id, 'Z')"
+            class="mt-2 flex items-center gap-1.5 text-xs font-bold text-[#2a23b8] press-effect">
+            <lucide-icon [img]="FileText" class="h-3.5 w-3.5"></lucide-icon>Ver reporte Z
+          </button>
         </div>
       </div>
     </div>
@@ -146,11 +155,70 @@ import { CashRegister, CashMovement } from '../../models/types';
         </button>
       </div>
     </div>
+
+    <!-- Modal reporte X / Z -->
+    <div *ngIf="report as rep" (click)="report = null"
+      class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div (click)="$event.stopPropagation()"
+        class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slideUp max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-lg font-black text-gray-900">
+            Corte {{ reportKind }} <span class="text-gray-400 font-bold">· {{ reportKind === 'X' ? 'lectura' : 'cierre' }}</span>
+          </h2>
+          <button (click)="report = null" class="text-gray-400 press-effect"><lucide-icon [img]="X" class="h-6 w-6"></lucide-icon></button>
+        </div>
+        <p class="text-xs text-gray-500 mb-4">
+          {{ rep.cashierName }} · {{ rep.openedAt | date:'dd/MM HH:mm' }}
+          <span *ngIf="rep.closedAt"> → {{ rep.closedAt | date:'HH:mm' }}</span>
+        </p>
+
+        <!-- Ventas por método -->
+        <p class="text-xs font-bold text-gray-500 uppercase mb-2">Ventas por método</p>
+        <div *ngIf="!rep.byMethod.length" class="text-sm text-gray-400 mb-3">Sin cobros en el turno.</div>
+        <div *ngFor="let m of rep.byMethod" class="flex items-center justify-between py-1.5 border-b border-gray-50 text-sm">
+          <span class="text-gray-700">{{ methodLabel(m.method) }} <span class="text-gray-400">×{{ m.count }}</span></span>
+          <span class="font-bold text-gray-800">\${{ m.amountUsd.toFixed(2) }}</span>
+        </div>
+
+        <div class="mt-3 space-y-1.5 text-sm">
+          <div class="flex justify-between"><span class="text-gray-500">Ventas ({{ rep.txCount }} cobros)</span><span class="font-bold">\${{ rep.salesTotal.toFixed(2) }}</span></div>
+          <div class="flex justify-between"><span class="text-gray-500">Propinas</span><span class="font-bold">\${{ rep.tipsTotal.toFixed(2) }}</span></div>
+          <div class="flex justify-between"><span class="text-gray-500">Base de caja</span><span class="font-bold">\${{ rep.baseAmount.toFixed(2) }}</span></div>
+          <div class="flex justify-between"><span class="text-gray-500">Entradas de caja</span><span class="font-bold text-emerald-600">+\${{ rep.cashIn.toFixed(2) }}</span></div>
+          <div class="flex justify-between"><span class="text-gray-500">Salidas de caja</span><span class="font-bold text-red-600">−\${{ rep.cashOut.toFixed(2) }}</span></div>
+        </div>
+
+        <!-- Esperado / diferencial: solo en Z, o admin en X (cuadre ciego) -->
+        <div *ngIf="reportKind === 'Z' || isAdmin" class="mt-3 pt-3 border-t border-gray-100 space-y-1.5 text-sm">
+          <div class="flex justify-between">
+            <span class="text-gray-500">Efectivo esperado en gaveta</span>
+            <span class="font-black">\${{ rep.expectedCash.toFixed(2) }}</span>
+          </div>
+          <ng-container *ngIf="reportKind === 'Z'">
+            <div class="flex justify-between"><span class="text-gray-500">Efectivo contado</span><span class="font-bold">\${{ rep.countedCash.toFixed(2) }}</span></div>
+            <div class="flex justify-between items-center">
+              <span class="text-gray-500">Diferencial</span>
+              <span class="text-sm font-black px-2 py-0.5 rounded-full"
+                [class]="rep.differential === 0 ? 'bg-gray-100 text-gray-600' : rep.differential > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'">
+                {{ rep.differential > 0 ? 'Sobrante' : rep.differential < 0 ? 'Faltante' : 'Cuadrada' }} \${{ absNum(rep.differential).toFixed(2) }}
+              </span>
+            </div>
+          </ng-container>
+        </div>
+
+        <p *ngIf="reportKind === 'X' && !isAdmin" class="mt-3 text-[11px] text-gray-400 leading-snug">
+          El efectivo esperado y el diferencial se calculan al cerrar la caja (cuadre ciego).
+        </p>
+      </div>
+    </div>
   `
 })
 export class CajaViewComponent implements OnInit {
   Wallet = Wallet; Plus = Plus; Minus = Minus; Lock = Lock; Unlock = Unlock; X = X;
-  TrendingUp = TrendingUp; TrendingDown = TrendingDown;
+  TrendingUp = TrendingUp; TrendingDown = TrendingDown; FileText = FileText;
+
+  report: CashReport | null = null;
+  reportKind: 'X' | 'Z' = 'X';
 
   active: CashRegister | null = null;
   movements: CashMovement[] = [];
@@ -183,7 +251,26 @@ export class CajaViewComponent implements OnInit {
   get totalIn(): number { return this.movements.filter(m => m.type === 'in').reduce((s, m) => s + m.amount, 0); }
   get totalOut(): number { return this.movements.filter(m => m.type === 'out').reduce((s, m) => s + m.amount, 0); }
 
+  get isAdmin(): boolean { return this.auth.getCurrentUser()?.role === 'admin'; }
+
   absDiff(r: CashRegister): number { return Math.abs(r.differential); }
+  absNum(n: number): number { return Math.abs(n); }
+
+  methodLabel(m: string): string {
+    const map: Record<string, string> = {
+      cash_usd: 'Efectivo $', cash_bs: 'Efectivo Bs', pago_movil: 'Pago Móvil', card: 'Tarjeta', credit: 'Fiado'
+    };
+    return map[m] ?? m;
+  }
+
+  async openReport(id: string, kind: 'X' | 'Z'): Promise<void> {
+    this.reportKind = kind;
+    try {
+      this.report = await this.cash.getReport(id);
+    } catch (e: any) {
+      this.toast.error(e?.message ?? 'No se pudo generar el reporte');
+    }
+  }
 
   async refresh(): Promise<void> {
     this.loading = true;

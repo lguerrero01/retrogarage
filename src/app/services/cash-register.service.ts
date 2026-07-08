@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
-import { CashRegister, CashMovement } from '../models/types';
+import { CashRegister, CashMovement, CashReport } from '../models/types';
 import { AuthService } from './auth.service';
 
 function toRegister(r: any): CashRegister {
@@ -82,5 +82,12 @@ export class CashRegisterService {
       .limit(limit);
     if (error) throw error;
     return (data as any[]).map(toRegister);
+  }
+
+  /** Reporte de corte X (caja abierta) o Z (cerrada) con desglose por método. */
+  async getReport(id: string): Promise<CashReport> {
+    const { data, error } = await supabase.rpc('cash_register_report', { p_id: id });
+    if (error) throw error;
+    return data as CashReport;
   }
 }
