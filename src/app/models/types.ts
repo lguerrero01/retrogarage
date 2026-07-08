@@ -186,6 +186,15 @@ export interface CashMovement {
   createdAt?: string;
 }
 
+export interface CreditCustomer {
+  id: string;
+  name: string;
+  phone: string;
+  creditLimit: number;
+  balance: number;
+  createdAt?: string;
+}
+
 export interface AuthState {
   isAuthenticated: boolean;
   user: User | null;
@@ -213,7 +222,7 @@ export interface RestaurantTable {
 }
 
 // ── Cobros / pagos mixtos (Fase 3b) ─────────────────────────
-export type PaymentMethod = 'cash_bs' | 'cash_usd' | 'pago_movil' | 'card';
+export type PaymentMethod = 'cash_bs' | 'cash_usd' | 'pago_movil' | 'card' | 'credit';
 
 export interface PaymentEntry {
   method: PaymentMethod;

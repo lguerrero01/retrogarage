@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { Subscription } from 'rxjs';
-import { LucideAngularModule, ChefHat, ShoppingCart, Menu, Settings, LogOut, User, Boxes, ClipboardList, Receipt, Wallet } from 'lucide-angular';
+import { LucideAngularModule, ChefHat, ShoppingCart, Menu, Settings, LogOut, User, Boxes, ClipboardList, Receipt, Wallet, CreditCard } from 'lucide-angular';
 import { AppService } from '../../services/app.service';
 import { AuthService } from '../../services/auth.service';
 import { NotificationPanelComponent } from '../notification-panel/notification-panel.component';
@@ -28,6 +28,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   ClipboardList = ClipboardList;
   Receipt = Receipt;
   Wallet = Wallet;
+  CreditCard = CreditCard;
 
   currentView: 'menu' | 'kitchen' | 'admin' | 'orders' | 'inventario' | 'cuenta' | 'misped' | 'pagos' = 'menu';
   cartItemCount = 0;
@@ -134,6 +135,10 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   goToCaja() {
     this.router.navigate(['/caja']);
+  }
+
+  goToFiado() {
+    this.router.navigate(['/fiado']);
   }
 
   logout() {

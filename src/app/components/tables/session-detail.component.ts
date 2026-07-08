@@ -10,9 +10,10 @@ import { AppService } from '../../services/app.service';
 import { CurrencyService } from '../../services/currency.service';
 import { PaymentService } from '../../services/payment.service';
 import { RestaurantConfigService } from '../../services/restaurant-config.service';
+import { CreditService } from '../../services/credit.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
-import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry } from '../../models/types';
+import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, CreditCustomer } from '../../models/types';
 
 @Component({
   selector: 'app-session-detail',
@@ -245,6 +246,20 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry } fro
                 class="w-full mt-1 py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect disabled:opacity-50">
           {{ working ? 'Registrando…' : 'Cobrar y cerrar mesa' }}
         </button>
+
+        <!-- A la cuenta (fiado) -->
+        <div *ngIf="creditCustomers.length" class="mt-3 pt-3 border-t border-gray-100">
+          <p class="text-xs font-bold text-gray-500 uppercase mb-2">O cobrar a la cuenta (fiado)</p>
+          <div class="flex gap-2">
+            <select [(ngModel)]="selectedCreditId"
+                    class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none text-sm">
+              <option value="">Elegir cliente…</option>
+              <option *ngFor="let c of creditCustomers" [value]="c.id">{{ c.name }} (debe \${{ c.balance.toFixed(2) }})</option>
+            </select>
+            <button (click)="payToAccount(session!)" [disabled]="!selectedCreditId || working"
+                    class="bg-[#ed450d] text-white font-bold px-4 rounded-xl press-effect disabled:opacity-50 text-sm">A la cuenta</button>
+          </div>
+        </div>
         <button (click)="showCobro = false; closeSession(session!)" [disabled]="working"
                 class="w-full mt-2 py-2 text-xs font-semibold text-gray-400 press-effect">Cerrar sin cobrar</button>
       </div>
@@ -339,8 +354,40 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     private confirm: ConfirmDialogService,
     public currency: CurrencyService,
     private payments: PaymentService,
-    private restaurantConfig: RestaurantConfigService
+    private restaurantConfig: RestaurantConfigService,
+    private credit: CreditService
   ) {}
+
+  // Fiado (a la cuenta)
+  creditCustomers: CreditCustomer[] = [];
+  selectedCreditId = '';
+
+  private async loadCredit() {
+    try { this.creditCustomers = await this.credit.list(); } catch { this.creditCustomers = []; }
+  }
+
+  async payToAccount(sess: TableSession) {
+    if (!this.selectedCreditId) { this.toast.warning('Elige un cliente de crédito'); return; }
+    this.working = true;
+    try {
+      await this.credit.charge(this.selectedCreditId, this.grandTotal, `${this.tableLabel} · fiado`, sess.id);
+      const rate = this.currency.rate;
+      await this.payments.record({
+        sessionId: sess.id, tableLabel: this.tableLabel, waiterName: '',
+        subtotal: this.total, tip: +this.tipAmount.toFixed(2), total: +this.grandTotal.toFixed(2),
+        exchangeRate: rate,
+        methods: [{ method: 'credit', amountUsd: +this.grandTotal.toFixed(2), amountBs: +(this.grandTotal * rate).toFixed(2) }]
+      });
+      await this.sessionService.closeSession(sess);
+      this.showCobro = false;
+      this.toast.success('Cobrado a la cuenta · mesa cerrada');
+      this.router.navigate(['/mesas']);
+    } catch (e: any) {
+      this.toast.error(e?.message ?? 'No se pudo cobrar a la cuenta');
+    } finally {
+      this.working = false;
+    }
+  }
 
   facturaIva = true;   // modo "con IVA" en la factura
 
@@ -423,7 +470,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   showCobro = false;
   tipMode: number | 'custom' = 0;      // 0 | 10 | 15 | 'custom'
   tipCustom = 0;
-  payInput: Record<PaymentMethod, number> = { cash_usd: 0, cash_bs: 0, pago_movil: 0, card: 0 };
+  payInput: Record<PaymentMethod, number> = { cash_usd: 0, cash_bs: 0, pago_movil: 0, card: 0, credit: 0 };
 
   readonly methodDefs: { key: PaymentMethod; label: string; cur: 'usd' | 'bs' }[] = [
     { key: 'cash_usd', label: 'Efectivo $', cur: 'usd' },
@@ -435,8 +482,10 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   openCobro() {
     this.tipMode = 0;
     this.tipCustom = 0;
-    this.payInput = { cash_usd: 0, cash_bs: 0, pago_movil: 0, card: 0 };
+    this.payInput = { cash_usd: 0, cash_bs: 0, pago_movil: 0, card: 0, credit: 0 };
+    this.selectedCreditId = '';
     this.showCobro = true;
+    this.loadCredit();
   }
 
   get tipAmount(): number {

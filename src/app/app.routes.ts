@@ -11,6 +11,7 @@ import { TablesMapComponent } from './components/tables/tables-map.component';
 import { SessionDetailComponent } from './components/tables/session-detail.component';
 import { AuditViewComponent } from './components/audit/audit-view.component';
 import { CajaViewComponent } from './components/caja/caja-view.component';
+import { FiadoViewComponent } from './components/fiado/fiado-view.component';
 import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
@@ -88,6 +89,12 @@ export const routes: Routes = [
     component: CajaViewComponent,
     canActivate: [authGuard],
     data: { requiredRole: 'cashier' }
+  },
+  {
+    path: 'fiado',
+    component: FiadoViewComponent,
+    canActivate: [authGuard],
+    data: { requiredRole: 'staff' }
   },
   {
     path: '**',

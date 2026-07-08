@@ -56,6 +56,13 @@
             <span class="hidden sm:inline text-sm">Pagos</span>
           </button>
           <button *ngIf="canAccessCaja"
+            (click)="goToFiado()"
+            title="Fiado"
+            class="flex items-center space-x-1.5 bg-[#fac20a] text-[#2a23b8] hover:bg-[#fac20a]/90 px-2.5 py-2 sm:px-4 rounded-lg font-medium transition-colors">
+            <lucide-icon [img]="CreditCard" class="h-4 w-4"></lucide-icon>
+            <span class="hidden sm:inline text-sm">Fiado</span>
+          </button>
+          <button *ngIf="canAccessCaja"
             (click)="goToCaja()"
             title="Caja"
             class="flex items-center space-x-1.5 bg-[#fac20a] text-[#2a23b8] hover:bg-[#fac20a]/90 px-2.5 py-2 sm:px-4 rounded-lg font-medium transition-colors">
