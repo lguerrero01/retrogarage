@@ -5,12 +5,14 @@ import { Subscription } from 'rxjs';
 import { LucideAngularModule, Plus, Search, Boxes, AlertTriangle, History, PackageX } from 'lucide-angular';
 import { InventoryItem, InventoryMovementType } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
+import { CurrencyService } from '../../services/currency.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { InventoryItemCardComponent } from './inventory-item-card.component';
 import { InventoryItemFormComponent } from './inventory-item-form.component';
 import { InventoryMovementModalComponent } from './inventory-movement-modal.component';
+import { InventoryPurchaseModalComponent } from './inventory-purchase-modal.component';
 import { InventoryHistoryComponent } from './inventory-history.component';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
 
@@ -20,7 +22,8 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
   imports: [
     CommonModule, FormsModule, LucideAngularModule,
     InventoryItemCardComponent, InventoryItemFormComponent,
-    InventoryMovementModalComponent, InventoryHistoryComponent, SkeletonCardComponent
+    InventoryMovementModalComponent, InventoryPurchaseModalComponent,
+    InventoryHistoryComponent, SkeletonCardComponent
   ],
   template: `
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 page-with-bottom-nav">
@@ -104,6 +107,7 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
           <app-inventory-item-card
             [item]="item" [isAdmin]="isAdmin"
             (movement)="openMovement(item, $event)"
+            (purchase)="purchaseItem = item"
             (edit)="openForm(item)"
             (remove)="confirmDelete(item)"
             (history)="openHistory(item)">
@@ -125,6 +129,12 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
       (submitMovement)="saveMovement($event)"
       (close)="movementItem = null">
     </app-inventory-movement-modal>
+
+    <app-inventory-purchase-modal *ngIf="purchaseItem"
+      [item]="purchaseItem"
+      (submitPurchase)="savePurchase($event)"
+      (close)="purchaseItem = null">
+    </app-inventory-purchase-modal>
 
     <app-inventory-history *ngIf="showHistory"
       [item]="historyItem"
@@ -152,6 +162,7 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
 
   movementItem: InventoryItem | null = null;
   movementType: InventoryMovementType | null = null;
+  purchaseItem: InventoryItem | null = null;
 
   showHistory = false;
   historyItem: InventoryItem | null = null;
@@ -162,11 +173,13 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     private inventory: InventoryService,
     private auth: AuthService,
     private toast: ToastService,
-    private confirm: ConfirmDialogService
+    private confirm: ConfirmDialogService,
+    private currency: CurrencyService
   ) {}
 
   ngOnInit(): void {
     this.isAdmin = this.auth.canAccessAdmin();
+    this.currency.ensureLoaded();
     this.inventory.start();
     this.subs.push(this.inventory.items$.subscribe(i => (this.items = i)));
     this.subs.push(this.inventory.loaded$.subscribe(l => (this.loaded = l)));
@@ -229,6 +242,19 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
       this.movementItem = null;
     } catch (e: any) {
       this.toast.error(e?.message ?? 'No se pudo registrar');
+    }
+  }
+
+  async savePurchase(ev: { supplier: string; quantity: number; unitCostUsd: number; currency: 'usd' | 'bs'; origAmount: number }): Promise<void> {
+    if (!this.purchaseItem) return;
+    try {
+      await this.inventory.registerPurchase(
+        this.purchaseItem.id, ev.supplier, ev.quantity, ev.unitCostUsd, ev.currency, ev.origAmount
+      );
+      this.toast.success('Compra registrada · costo promedio actualizado');
+      this.purchaseItem = null;
+    } catch (e: any) {
+      this.toast.error(e?.message ?? 'No se pudo registrar la compra');
     }
   }
 

@@ -132,6 +132,26 @@ export class InventoryService {
     if (error) throw error;
   }
 
+  /** Registra una compra (actualiza costo promedio + ingresa mercancía) vía RPC. */
+  async registerPurchase(
+    itemId: string,
+    supplier: string,
+    quantity: number,
+    unitCostUsd: number,
+    currency: 'usd' | 'bs',
+    origAmount: number
+  ): Promise<void> {
+    const { error } = await supabase.rpc('register_purchase', {
+      p_item_id: itemId,
+      p_supplier: supplier,
+      p_quantity: quantity,
+      p_unit_cost_usd: unitCostUsd,
+      p_currency: currency,
+      p_orig_amount: origAmount
+    });
+    if (error) throw error;
+  }
+
   async getMovements(itemId?: string, fromDate?: string): Promise<InventoryMovement[]> {
     let q = supabase
       .from('inventory_movements')

@@ -1,6 +1,6 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, Plus, Minus, Edit, Trash2, History, AlertTriangle } from 'lucide-angular';
+import { LucideAngularModule, Plus, Minus, Edit, Trash2, History, AlertTriangle, ShoppingCart } from 'lucide-angular';
 import { InventoryItem } from '../../models/types';
 
 @Component({
@@ -52,6 +52,11 @@ import { InventoryItem } from '../../models/types';
           </button>
         </div>
 
+        <button *ngIf="isAdmin" (click)="purchase.emit()"
+          class="mt-2 w-full flex items-center justify-center gap-1.5 border-2 border-green-600 text-green-700 hover:bg-green-50 text-sm font-semibold py-2 rounded-xl press-effect transition-colors">
+          <lucide-icon [img]="ShoppingCart" class="h-4 w-4"></lucide-icon> Registrar compra
+        </button>
+
         <div class="mt-2 flex items-center gap-2">
           <button (click)="history.emit()"
             class="flex-1 flex items-center justify-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold py-2 rounded-xl press-effect transition-colors">
@@ -75,6 +80,7 @@ export class InventoryItemCardComponent {
   @Input() isAdmin = false;
 
   @Output() movement = new EventEmitter<'entrada' | 'salida'>();
+  @Output() purchase = new EventEmitter<void>();
   @Output() edit = new EventEmitter<void>();
   @Output() remove = new EventEmitter<void>();
   @Output() history = new EventEmitter<void>();
@@ -85,6 +91,7 @@ export class InventoryItemCardComponent {
   Trash2 = Trash2;
   History = History;
   AlertTriangle = AlertTriangle;
+  ShoppingCart = ShoppingCart;
 
   get realCost(): number {
     const y = Number(this.item.yieldFactor) || 100;
