@@ -49,6 +49,7 @@ export interface RestaurantConfig {
   timezone: string;
   pago_movil: PagoMovil;
   delivery_fee: number;
+  exchange_rate: number;   // Bs por 1 USD (Tasa Euro); 0 = sin configurar
   updated_at: string;
 }
 
@@ -79,6 +80,7 @@ const DEFAULT_CONFIG: RestaurantConfig = {
   timezone: 'America/Caracas',
   pago_movil: { bank: '', id_number: '', phone: '', holder: '' },
   delivery_fee: 0,
+  exchange_rate: 0,
   updated_at: ''
 };
 
@@ -90,6 +92,7 @@ function normalizeConfig(data: any): RestaurantConfig {
     pago_movil: { ...DEFAULT_CONFIG.pago_movil, ...(data?.pago_movil ?? {}) },
     timezone: data?.timezone || DEFAULT_CONFIG.timezone,
     delivery_fee: Number(data?.delivery_fee ?? 0),
+    exchange_rate: Number(data?.exchange_rate ?? 0),
     stats: Array.isArray(data?.stats) && data.stats.length ? data.stats : DEFAULT_STATS
   };
 }

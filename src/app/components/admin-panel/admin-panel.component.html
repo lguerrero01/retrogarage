@@ -58,6 +58,25 @@
           </p>
         </div>
       </button>
+
+      <!-- Tasa del día (Bs por USD) -->
+      <div class="bg-white rounded-2xl shadow-md p-5 flex items-center gap-4">
+        <div class="bg-[#ed450d]/10 text-[#ed450d] rounded-xl p-3 flex-shrink-0 font-black text-lg">Bs</div>
+        <div class="min-w-0 flex-1">
+          <p class="text-xs sm:text-sm font-medium text-gray-500 uppercase tracking-wide">Tasa del día (Bs / $1)</p>
+          <p class="text-2xl font-bold text-gray-800 mt-0.5">
+            {{ currency.hasRate() ? currency.formatBs(currency.rate) : 'Sin configurar' }}
+          </p>
+          <div class="flex items-center gap-2 mt-2">
+            <input type="number" min="0" step="0.01" [(ngModel)]="rateInput" [placeholder]="currency.rate || 'Ej. 40.00'"
+                   class="w-28 px-3 py-1.5 border border-gray-300 rounded-lg text-sm">
+            <button (click)="saveRate()" [disabled]="isSavingRate"
+                    class="bg-[#ed450d] hover:bg-[#ed450d]/90 text-white text-sm font-bold px-3 py-1.5 rounded-lg disabled:opacity-50">
+              {{ isSavingRate ? '…' : 'Guardar' }}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Customers Modal -->

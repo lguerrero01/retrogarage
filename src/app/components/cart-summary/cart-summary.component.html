@@ -84,6 +84,10 @@
         <span>Total:</span>
         <span class="text-[#ed450d]">${{getTotal().toFixed(2)}}</span>
       </div>
+      <div *ngIf="currency.hasRate()" class="flex justify-between items-center text-sm font-semibold text-gray-500 mt-1">
+        <span>En bolívares:</span>
+        <span>{{ currency.bsLabel(getTotal()) }}</span>
+      </div>
     </div>
 
     <ng-container *ngIf="!showCheckout">

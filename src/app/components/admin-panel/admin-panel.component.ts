@@ -6,6 +6,8 @@ import { LucideAngularModule, Plus, Edit, Trash2, Save, X, Eye, EyeOff, Upload, 
 import { AppService } from '../../services/app.service';
 import { ProductSupabaseService } from '../../services/product-supabase.service';
 import { CategoryService } from '../../services/category.service';
+import { CurrencyService } from '../../services/currency.service';
+import { RestaurantConfigService } from '../../services/restaurant-config.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
@@ -80,14 +82,35 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
     private categoryService: CategoryService,
     private toast: ToastService,
     private confirmDialog: ConfirmDialogService,
-    private router: Router
+    private router: Router,
+    public currency: CurrencyService,
+    private configService: RestaurantConfigService
   ) {}
+
+  rateInput: number | null = null;
+  isSavingRate = false;
+
+  async saveRate() {
+    const val = Number(this.rateInput);
+    if (!val || val <= 0) { this.toast.error('Ingresa una tasa válida'); return; }
+    this.isSavingRate = true;
+    try {
+      await this.currency.setRate(val);
+      this.rateInput = null;
+      this.toast.success('Tasa actualizada');
+    } catch {
+      this.toast.error('No se pudo guardar la tasa');
+    } finally {
+      this.isSavingRate = false;
+    }
+  }
 
   goAudit() {
     this.router.navigate(['/auditoria']);
   }
 
   ngOnInit() {
+    this.configService.load().catch(() => {});
     this.subs.push(this.appService.loadingMenu$.subscribe(l => this.isLoading = l));
 
     this.subs.push(this.appService.menuItems$.subscribe(items => {

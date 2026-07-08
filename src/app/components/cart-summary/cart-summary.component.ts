@@ -8,6 +8,7 @@ import { AppService } from '../../services/app.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
 import { SessionService } from '../../services/session.service';
+import { CurrencyService } from '../../services/currency.service';
 import { RestaurantConfigService, OpenState } from '../../services/restaurant-config.service';
 import { CustomerCheckoutComponent } from '../customer-checkout/customer-checkout.component';
 import { ComandaModalComponent } from '../comanda-modal/comanda-modal.component';
@@ -51,6 +52,7 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
     private authService: AuthService,
     private toast: ToastService,
     private sessionService: SessionService,
+    public currency: CurrencyService,
     private configService: RestaurantConfigService,
     private router: Router,
   ) {}

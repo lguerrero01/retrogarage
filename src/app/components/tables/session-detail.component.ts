@@ -7,6 +7,7 @@ import { LucideAngularModule, ArrowLeft, Plus, Receipt, CheckCircle, Clock, Arro
 import { SessionService } from '../../services/session.service';
 import { TableService } from '../../services/table.service';
 import { AppService } from '../../services/app.service';
+import { CurrencyService } from '../../services/currency.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { TableSession, RestaurantTable, Order } from '../../models/types';
@@ -49,6 +50,7 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
             <div class="text-right">
               <p class="text-xs opacity-80">Total</p>
               <p class="text-3xl font-black">\${{ total.toFixed(2) }}</p>
+              <p *ngIf="currency.hasRate()" class="text-xs font-semibold opacity-90">{{ currency.bsLabel(total) }}</p>
             </div>
           </div>
         </div>
@@ -194,7 +196,10 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
               <span class="text-xs font-bold text-gray-500 uppercase">Cuenta {{ i + 1 }}</span>
               <span class="text-lg font-black text-[#ed450d]">\${{ accountTotal(i).toFixed(2) }}</span>
             </div>
-            <div class="text-[11px] text-gray-400">{{ accountUnits(i).length }} ítem(s)</div>
+            <div class="text-[11px] text-gray-400">
+              {{ accountUnits(i).length }} ítem(s)
+              <span *ngIf="currency.hasRate()"> · {{ currency.bsLabel(accountTotal(i)) }}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -241,12 +246,14 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     private tableService: TableService,
     private appService: AppService,
     private toast: ToastService,
-    private confirm: ConfirmDialogService
+    private confirm: ConfirmDialogService,
+    public currency: CurrencyService
   ) {}
 
   ngOnInit() {
     this.sessionService.start();
     this.tableService.start();
+    this.currency.ensureLoaded();
     this.sessionId = this.route.snapshot.paramMap.get('id') ?? '';
 
     this.subs.push(
@@ -405,6 +412,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
         ${rows}
         <div class="sep"></div>
         <div class="row bold big"><span>TOTAL</span><span>$${total.toFixed(2)}</span></div>
+        ${this.currency.hasRate() ? `<div class="row bold"><span>En Bs</span><span>${this.currency.formatBs(this.currency.toBs(total))}</span></div>` : ''}
         <div class="center small">¡Gracias!</div>
       </div>`;
     }).join('');
