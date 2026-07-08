@@ -49,6 +49,7 @@ export interface RestaurantConfig {
   timezone: string;
   pago_movil: PagoMovil;
   delivery_fee: number;
+  delivery_open: boolean;  // canal de delivery abierto para recibir pedidos (Fase 4a)
   exchange_rate: number;   // Bs por 1 USD (Tasa Euro); 0 = sin configurar
   iva_rate: number;        // % de IVA para la factura (VE = 16)
   packaging: { itemId: string; itemName: string; qty: number }[];  // empaque delivery
@@ -82,6 +83,7 @@ const DEFAULT_CONFIG: RestaurantConfig = {
   timezone: 'America/Caracas',
   pago_movil: { bank: '', id_number: '', phone: '', holder: '' },
   delivery_fee: 0,
+  delivery_open: true,
   exchange_rate: 0,
   iva_rate: 16,
   packaging: [],
@@ -96,6 +98,7 @@ function normalizeConfig(data: any): RestaurantConfig {
     pago_movil: { ...DEFAULT_CONFIG.pago_movil, ...(data?.pago_movil ?? {}) },
     timezone: data?.timezone || DEFAULT_CONFIG.timezone,
     delivery_fee: Number(data?.delivery_fee ?? 0),
+    delivery_open: data?.delivery_open !== false,
     exchange_rate: Number(data?.exchange_rate ?? 0),
     iva_rate: Number(data?.iva_rate ?? 16),
     packaging: Array.isArray(data?.packaging) ? data.packaging : [],

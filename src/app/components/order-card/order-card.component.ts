@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, Clock, User, Phone, MapPin, FileText, Receipt, Settings, Ban, Trash2, ChefHat } from 'lucide-angular';
+import { LucideAngularModule, Clock, User, Phone, MapPin, FileText, Receipt, Settings, Ban, Trash2, ChefHat, Bike, Navigation } from 'lucide-angular';
 import { Order } from '../../models/types';
 import { AppService } from '../../services/app.service';
 import { AuthService } from '../../services/auth.service';
@@ -30,6 +30,8 @@ export class OrderCardComponent {
   Ban = Ban;
   Trash2 = Trash2;
   ChefHat = ChefHat;
+  Bike = Bike;
+  Navigation = Navigation;
 
   isCancelling = false;
   isDeleting = false;
@@ -42,6 +44,19 @@ export class OrderCardComponent {
     private toast: ToastService,
     private confirmDialog: ConfirmDialogService
   ) {}
+
+  get isDelivery(): boolean {
+    return this.order.orderType === 'delivery';
+  }
+
+  /** Link a Google Maps: usa la ubicación compartida si existe, si no busca la dirección. */
+  get mapsUrl(): string | null {
+    const da = this.order.deliveryAddress;
+    if (!da) return null;
+    if (da.mapUrl) return da.mapUrl;
+    if (da.address) return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(da.address);
+    return null;
+  }
 
   get canDeleteCompleted(): boolean {
     return this.order.status === 'completed' && this.authService.hasRole('chef');

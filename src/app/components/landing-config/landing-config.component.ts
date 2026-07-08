@@ -320,6 +320,24 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
             class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
           <p class="text-xs text-gray-400 mt-1">Costo fijo que se suma al total cuando el cliente elige delivery.</p>
         </div>
+
+        <div class="border-t border-gray-100 pt-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm font-semibold text-gray-800">Canal de delivery</p>
+              <p class="text-xs text-gray-400">Ciérralo para dejar de recibir pedidos a domicilio (ej. local full).</p>
+            </div>
+            <button type="button" (click)="form.delivery_open = !form.delivery_open"
+              [class]="form.delivery_open ? 'bg-green-500' : 'bg-gray-300'"
+              class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors">
+              <span [class]="form.delivery_open ? 'translate-x-5' : 'translate-x-0.5'"
+                class="inline-block h-5 w-5 mt-0.5 rounded-full bg-white shadow transition-transform"></span>
+            </button>
+          </div>
+          <p class="text-xs mt-1 font-medium" [class]="form.delivery_open ? 'text-green-600' : 'text-red-500'">
+            {{ form.delivery_open ? 'Abierto — se aceptan pedidos de delivery' : 'Cerrado — el cliente no puede pedir delivery' }}
+          </p>
+        </div>
       </div>
 
     </div>
@@ -397,7 +415,8 @@ export class LandingConfigComponent implements OnInit, OnDestroy {
         business_hours: this.ensureHours(c.business_hours),
         timezone: c.timezone || 'America/Caracas',
         pago_movil: { ...(c.pago_movil ?? { bank: '', id_number: '', phone: '', holder: '' }) },
-        delivery_fee: c.delivery_fee ?? 0
+        delivery_fee: c.delivery_fee ?? 0,
+        delivery_open: c.delivery_open !== false
       };
     });
   }

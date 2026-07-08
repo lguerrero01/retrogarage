@@ -64,6 +64,7 @@ export interface DeliveryAddress {
   address: string;
   reference?: string;
   phone?: string;
+  mapUrl?: string;   // link de ubicación (Google Maps) — Fase 4c
 }
 
 export interface Order {

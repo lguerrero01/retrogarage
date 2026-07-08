@@ -48,13 +48,15 @@ import { ToastService } from '../../services/toast.service';
             <lucide-icon [img]="Store" class="h-7 w-7"></lucide-icon>
             Comer en el local
           </button>
-          <button (click)="orderType = 'delivery'"
-            class="flex flex-col items-center gap-2 py-4 rounded-xl border-2 font-bold text-sm press-effect transition-all"
+          <button (click)="deliveryOpen && (orderType = 'delivery')" [disabled]="!deliveryOpen"
+            class="relative flex flex-col items-center gap-2 py-4 rounded-xl border-2 font-bold text-sm press-effect transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             [class]="orderType === 'delivery' ? 'border-[#ed450d] bg-[#ed450d]/5 text-[#ed450d]' : 'border-gray-200 text-gray-500'">
             <lucide-icon [img]="Bike" class="h-7 w-7"></lucide-icon>
             A domicilio
+            <span *ngIf="!deliveryOpen" class="absolute top-1 right-1 text-[10px] font-bold text-red-500 bg-red-50 rounded px-1">Cerrado</span>
           </button>
         </div>
+        <p *ngIf="!deliveryOpen" class="text-xs text-red-500 -mt-2">El servicio a domicilio no está disponible en este momento.</p>
 
         <div class="space-y-3">
           <input [(ngModel)]="name" placeholder="Nombre"
@@ -175,6 +177,7 @@ export class CustomerCheckoutComponent implements OnInit {
 
   pago: PagoMovil = { bank: '', id_number: '', phone: '', holder: '' };
   deliveryFee = 0;
+  deliveryOpen = true;
   reference = '';
   file: File | null = null;
   submitting = false;
@@ -193,6 +196,7 @@ export class CustomerCheckoutComponent implements OnInit {
     this.config.load().then(c => {
       this.pago = c.pago_movil;
       this.deliveryFee = c.delivery_fee || 0;
+      this.deliveryOpen = c.delivery_open !== false;
     }).catch(() => {});
     this.customerSvc.loadAddresses().then(list => {
       this.addresses = list;
@@ -268,9 +272,12 @@ export class CustomerCheckoutComponent implements OnInit {
       // de mostrar la confirmación. Se cierra al pulsar "Entendido".
       this.step = 'done';
     } catch (e: any) {
-      const msg = e?.message?.includes('STORE_CLOSED')
+      const raw = e?.message ?? '';
+      const msg = raw.includes('DELIVERY_CLOSED')
+        ? 'El servicio a domicilio no está disponible en este momento.'
+        : raw.includes('STORE_CLOSED')
         ? 'El local está cerrado en este momento.'
-        : (e?.message ?? 'No se pudo enviar el pedido');
+        : (raw || 'No se pudo enviar el pedido');
       this.toast.error(msg);
     } finally {
       this.submitting = false;
