@@ -12,6 +12,7 @@ interface DbAddress {
   reference: string;
   phone: string;
   is_default: boolean;
+  map_url?: string | null;
 }
 
 function toAddress(r: DbAddress): CustomerAddress {
@@ -22,7 +23,8 @@ function toAddress(r: DbAddress): CustomerAddress {
     address: r.address,
     reference: r.reference ?? '',
     phone: r.phone ?? '',
-    isDefault: !!r.is_default
+    isDefault: !!r.is_default,
+    mapUrl: r.map_url ?? ''
   };
 }
 
@@ -57,7 +59,8 @@ export class CustomerService {
       address: a.address,
       reference: a.reference,
       phone: a.phone,
-      is_default: a.isDefault
+      is_default: a.isDefault,
+      map_url: a.mapUrl ?? ''
     });
     if (error) throw error;
     await this.loadAddresses();
@@ -71,7 +74,8 @@ export class CustomerService {
       address: a.address,
       reference: a.reference,
       phone: a.phone,
-      is_default: a.isDefault
+      is_default: a.isDefault,
+      map_url: a.mapUrl ?? ''
     }).eq('id', id);
     if (error) throw error;
     await this.loadAddresses();

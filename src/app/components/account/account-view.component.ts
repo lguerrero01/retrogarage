@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { LucideAngularModule, User, MapPin, Plus, Trash2, Edit, Save, LogOut } from 'lucide-angular';
+import { LucideAngularModule, User, MapPin, Plus, Trash2, Edit, Save, LogOut, Navigation } from 'lucide-angular';
 import { CustomerAddress } from '../../models/types';
 import { AuthService } from '../../services/auth.service';
 import { CustomerService } from '../../services/customer.service';
@@ -60,6 +60,10 @@ import { Router } from '@angular/router';
             </p>
             <p class="text-gray-500">{{ a.address }}</p>
             <p *ngIf="a.reference" class="text-gray-400 text-xs">{{ a.reference }}</p>
+            <a *ngIf="a.mapUrl" [href]="a.mapUrl" target="_blank" rel="noopener"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2a23b8] hover:underline mt-0.5">
+              <lucide-icon [img]="Navigation" class="h-3 w-3"></lucide-icon> Ver ubicación
+            </a>
           </div>
           <button (click)="startEdit(a)" class="p-1.5 text-gray-400 hover:text-gray-700"><lucide-icon [img]="Edit" class="h-4 w-4"></lucide-icon></button>
           <button (click)="del(a)" class="p-1.5 text-red-400 hover:text-red-600"><lucide-icon [img]="Trash2" class="h-4 w-4"></lucide-icon></button>
@@ -75,6 +79,15 @@ import { Router } from '@angular/router';
           class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
         <input [(ngModel)]="form.phone" placeholder="Teléfono de contacto"
           class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
+        <div class="flex gap-2">
+          <input [(ngModel)]="form.mapUrl" placeholder="Link de ubicación (Google Maps)"
+            class="flex-1 min-w-0 px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
+          <button type="button" (click)="shareLocation()" [disabled]="locating"
+            class="flex-shrink-0 px-3 rounded-lg border-2 border-[#2a23b8] text-[#2a23b8] font-semibold text-sm flex items-center gap-1 disabled:opacity-50 press-effect">
+            <lucide-icon [img]="Navigation" class="h-4 w-4"></lucide-icon>
+            {{ locating ? '...' : 'GPS' }}
+          </button>
+        </div>
         <label class="flex items-center gap-2 text-sm text-gray-500">
           <input type="checkbox" [(ngModel)]="form.isDefault" class="accent-[#ed450d]"> Marcar como principal
         </label>
@@ -94,7 +107,7 @@ import { Router } from '@angular/router';
   `
 })
 export class AccountViewComponent implements OnInit, OnDestroy {
-  User = User; MapPin = MapPin; Plus = Plus; Trash2 = Trash2; Edit = Edit; Save = Save; LogOut = LogOut;
+  User = User; MapPin = MapPin; Plus = Plus; Trash2 = Trash2; Edit = Edit; Save = Save; LogOut = LogOut; Navigation = Navigation;
 
   name = '';
   email = '';
@@ -102,7 +115,8 @@ export class AccountViewComponent implements OnInit, OnDestroy {
   addresses: CustomerAddress[] = [];
   editing = false;
   editId: string | null = null;
-  form = { label: '', address: '', reference: '', phone: '', isDefault: false };
+  locating = false;
+  form = { label: '', address: '', reference: '', phone: '', isDefault: false, mapUrl: '' };
 
   private subs: Subscription[] = [];
 
@@ -141,14 +155,32 @@ export class AccountViewComponent implements OnInit, OnDestroy {
 
   startAdd(): void {
     this.editId = null;
-    this.form = { label: '', address: '', reference: '', phone: '', isDefault: this.addresses.length === 0 };
+    this.form = { label: '', address: '', reference: '', phone: '', isDefault: this.addresses.length === 0, mapUrl: '' };
     this.editing = true;
   }
 
   startEdit(a: CustomerAddress): void {
     this.editId = a.id;
-    this.form = { label: a.label, address: a.address, reference: a.reference, phone: a.phone, isDefault: a.isDefault };
+    this.form = { label: a.label, address: a.address, reference: a.reference, phone: a.phone, isDefault: a.isDefault, mapUrl: a.mapUrl ?? '' };
     this.editing = true;
+  }
+
+  shareLocation(): void {
+    if (!navigator.geolocation) {
+      this.toast.warning('Tu dispositivo no permite compartir ubicación');
+      return;
+    }
+    this.locating = true;
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const { latitude, longitude } = pos.coords;
+        this.form.mapUrl = `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
+        this.locating = false;
+        this.toast.success('Ubicación capturada');
+      },
+      () => { this.locating = false; this.toast.error('No se pudo obtener la ubicación'); },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   }
 
   async saveAddress(): Promise<void> {

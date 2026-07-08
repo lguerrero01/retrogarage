@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
-import { LucideAngularModule, CheckCircle, XCircle, Eye, Bike, Store, Receipt } from 'lucide-angular';
+import { LucideAngularModule, CheckCircle, XCircle, Eye, Bike, Store, Receipt, Navigation } from 'lucide-angular';
 import { Order } from '../../models/types';
 import { AppService } from '../../services/app.service';
 import { OrderSupabaseService } from '../../services/order-supabase.service';
@@ -40,6 +40,10 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
                 — {{ o.deliveryAddress.address }}
               </span>
             </p>
+            <a *ngIf="o.orderType === 'delivery' && mapsUrl(o)" [href]="mapsUrl(o)" target="_blank" rel="noopener"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2a23b8] hover:underline mt-0.5">
+              <lucide-icon [img]="Navigation" class="h-3 w-3"></lucide-icon> Ver ubicación
+            </a>
           </div>
           <div class="text-right">
             <p class="text-xl font-extrabold text-[#ed450d]">\${{ o.total.toFixed(2) }}</p>
@@ -76,11 +80,19 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 })
 export class PaymentApprovalViewComponent implements OnInit, OnDestroy {
   CheckCircle = CheckCircle; XCircle = XCircle; Eye = Eye;
-  Bike = Bike; Store = Store; Receipt = Receipt;
+  Bike = Bike; Store = Store; Receipt = Receipt; Navigation = Navigation;
 
   pending: Order[] = [];
   proofUrl: string | null = null;
   busyId: string | null = null;
+
+  mapsUrl(o: Order): string | null {
+    const da = o.deliveryAddress;
+    if (!da) return null;
+    if (da.mapUrl) return da.mapUrl;
+    if (da.address) return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(da.address);
+    return null;
+  }
 
   private subs: Subscription[] = [];
 

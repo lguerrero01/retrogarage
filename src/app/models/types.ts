@@ -119,6 +119,7 @@ export interface CustomerAddress {
   reference: string;
   phone: string;
   isDefault: boolean;
+  mapUrl?: string;   // link de ubicación (Google Maps) — Fase 4c
 }
 
 export type OrderStatus = Order['status'];

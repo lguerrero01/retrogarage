@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
-  LucideAngularModule, X, Store, Bike, MapPin, CheckCircle, Upload, Copy, ArrowLeft
+  LucideAngularModule, X, Store, Bike, MapPin, CheckCircle, Upload, Copy, ArrowLeft, Navigation
 } from 'lucide-angular';
 import { CartItem, CustomerAddress, DeliveryAddress } from '../../models/types';
 import { RestaurantConfigService, PagoMovil, DeliveryZone } from '../../services/restaurant-config.service';
@@ -94,6 +94,20 @@ import { ToastService } from '../../services/toast.service';
               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
             <input [(ngModel)]="newAddress.reference" placeholder="Punto de referencia (opcional)"
               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+
+            <div class="flex gap-2">
+              <input [(ngModel)]="newAddress.mapUrl" placeholder="Link de ubicación (Google Maps)"
+                class="flex-1 min-w-0 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+              <button type="button" (click)="shareLocation()" [disabled]="locating"
+                class="flex-shrink-0 px-3 rounded-lg border-2 border-[#2a23b8] text-[#2a23b8] font-semibold text-sm flex items-center gap-1 disabled:opacity-50 press-effect">
+                <lucide-icon [img]="Navigation" class="h-4 w-4"></lucide-icon>
+                {{ locating ? '...' : 'Mi ubicación' }}
+              </button>
+            </div>
+            <p *ngIf="newAddress.mapUrl" class="text-xs text-green-600 flex items-center gap-1">
+              <lucide-icon [img]="CheckCircle" class="h-3.5 w-3.5"></lucide-icon> Ubicación adjunta
+            </p>
+
             <label class="flex items-center gap-2 text-sm text-gray-500">
               <input type="checkbox" [(ngModel)]="saveAddress" class="accent-[#ed450d]"> Guardar esta dirección
             </label>
@@ -172,7 +186,7 @@ export class CustomerCheckoutComponent implements OnInit {
   @Output() close = new EventEmitter<void>();
 
   X = X; Store = Store; Bike = Bike; MapPin = MapPin;
-  CheckCircle = CheckCircle; Upload = Upload; Copy = Copy; ArrowLeft = ArrowLeft;
+  CheckCircle = CheckCircle; Upload = Upload; Copy = Copy; ArrowLeft = ArrowLeft; Navigation = Navigation;
 
   step: 'type' | 'pay' | 'done' = 'type';
   orderType: 'dine-in-customer' | 'delivery' = 'dine-in-customer';
@@ -183,7 +197,8 @@ export class CustomerCheckoutComponent implements OnInit {
   selectedAddressId: string | null = null;
   addingAddress = false;
   saveAddress = true;
-  newAddress = { address: '', reference: '' };
+  newAddress = { address: '', reference: '', mapUrl: '' };
+  locating = false;
 
   pago: PagoMovil = { bank: '', id_number: '', phone: '', holder: '' };
   deliveryFee = 0;
@@ -238,6 +253,28 @@ export class CustomerCheckoutComponent implements OnInit {
     this.deliveryFee = z ? Number(z.fee) || 0 : 0;
   }
 
+  /** Captura la ubicación GPS del navegador y arma un link de Google Maps. */
+  shareLocation(): void {
+    if (!navigator.geolocation) {
+      this.toast.warning('Tu dispositivo no permite compartir ubicación');
+      return;
+    }
+    this.locating = true;
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const { latitude, longitude } = pos.coords;
+        this.newAddress.mapUrl = `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
+        this.locating = false;
+        this.toast.success('Ubicación capturada');
+      },
+      () => {
+        this.locating = false;
+        this.toast.error('No se pudo obtener la ubicación');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
   copyPhone(): void {
     navigator.clipboard?.writeText(this.pago.phone).then(() => this.toast.info('Teléfono copiado'));
   }
@@ -250,9 +287,14 @@ export class CustomerCheckoutComponent implements OnInit {
     if (this.orderType !== 'delivery') return null;
     if (this.selectedAddressId && !this.addingAddress) {
       const a = this.addresses.find(x => x.id === this.selectedAddressId);
-      if (a) return { label: a.label, address: a.address, reference: a.reference, phone: a.phone };
+      if (a) return { label: a.label, address: a.address, reference: a.reference, phone: a.phone, mapUrl: a.mapUrl };
     }
-    return { address: this.newAddress.address.trim(), reference: this.newAddress.reference.trim(), phone: this.phone };
+    return {
+      address: this.newAddress.address.trim(),
+      reference: this.newAddress.reference.trim(),
+      phone: this.phone,
+      mapUrl: this.newAddress.mapUrl.trim()
+    };
   }
 
   goToPay(): void {
@@ -276,7 +318,7 @@ export class CustomerCheckoutComponent implements OnInit {
       if (this.orderType === 'delivery' && this.saveAddress && this.addingAddress && da) {
         await this.customerSvc.addAddress({
           label: 'Mi dirección', address: da.address, reference: da.reference ?? '',
-          phone: this.phone, isDefault: this.addresses.length === 0
+          phone: this.phone, isDefault: this.addresses.length === 0, mapUrl: da.mapUrl ?? ''
         }).catch(() => {});
       }
       const order = await this.orderSvc.submitCustomerOrder(
