@@ -32,8 +32,8 @@
           <span class="text-sm font-medium">{{currentUser.name}}</span>
         </div>
 
-        <!-- Botones de navegación en menu view -->
-        <div *ngIf="currentView === 'menu' && isAuthenticated" class="flex items-center space-x-1">
+        <!-- Botones de navegación en menu view (solo desktop; en mobile usa el bottom-nav) -->
+        <div *ngIf="currentView === 'menu' && isAuthenticated" class="hidden lg:flex items-center space-x-1">
           <button *ngIf="canAccessInventory"
             (click)="goToInventory()"
             title="Inventario"
