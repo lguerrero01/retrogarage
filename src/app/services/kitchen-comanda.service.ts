@@ -169,6 +169,11 @@ export class KitchenComandaService {
   }
 
   private renderItem(item: CartItem): string {
+    const mods = item.selectedModifiers?.length
+      ? item.selectedModifiers
+          .map(m => `<div class="item-mod bold">» ${this.escape(m.group)}: ${this.escape(m.option)}</div>`)
+          .join('')
+      : '';
     const adds = item.selectedIngredients?.length
       ? `<div class="item-mod add">+ ${item.selectedIngredients.map(i => this.escape(i)).join(', ')}</div>`
       : '';
@@ -181,6 +186,7 @@ export class KitchenComandaService {
           <span class="item-qty">${item.quantity}x</span>
           <span class="item-name">${this.escape(item.name)}</span>
         </div>
+        ${mods}
         ${adds}
         ${removes}
       </div>`;

@@ -80,6 +80,10 @@ import { KitchenComandaService } from '../../services/kitchen-comanda.service';
                   <span class="font-bold text-sm w-8 flex-shrink-0">{{ item.quantity }}x</span>
                   <span class="font-bold text-sm uppercase break-words">{{ item.name }}</span>
                 </div>
+                <div *ngFor="let m of item.selectedModifiers"
+                     class="text-[11px] font-bold ml-8">
+                  » {{ m.group }}: {{ m.option }}
+                </div>
                 <div *ngIf="item.selectedIngredients?.length"
                      class="text-[11px] italic ml-8">
                   + {{ item.selectedIngredients?.join(', ') }}

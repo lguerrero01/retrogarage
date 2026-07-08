@@ -1,3 +1,25 @@
+// ── Modificadores (Fase 1c-2) ───────────────────────────────
+export interface ModifierOption {
+  name: string;
+  price?: number;   // sobreprecio opcional (ej. extra tocineta +1.00)
+}
+
+export interface ModifierGroup {
+  id: string;
+  name: string;             // ej. "Término de cocción", "Extras"
+  required: boolean;        // obligatorio elegir
+  min: number;              // mínimo de opciones a elegir (0 si opcional)
+  max: number;              // máximo (1 = selección única)
+  options: ModifierOption[];
+}
+
+/** Selección concreta hecha por el comensal sobre un grupo de modificadores. */
+export interface SelectedModifier {
+  group: string;
+  option: string;
+  price: number;
+}
+
 export interface MenuItem {
   id: string;
   name: string;
@@ -8,12 +30,14 @@ export interface MenuItem {
   available: boolean;
   customizable?: boolean;
   ingredients?: string[];
+  modifierGroups?: ModifierGroup[];
 }
 
 export interface CartItem extends MenuItem {
   quantity: number;
   selectedIngredients?: string[];
   removedIngredients?: string[];
+  selectedModifiers?: SelectedModifier[];
 }
 
 export interface Customer {

@@ -11,7 +11,7 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
 import { PullToRefreshDirective } from '../../directives/pull-to-refresh.directive';
 import { LandingConfigComponent } from '../landing-config/landing-config.component';
 import { supabase } from '../../config/supabase.client';
-import { MenuItem } from '../../models/types';
+import { MenuItem, ModifierGroup, ModifierOption } from '../../models/types';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -260,10 +260,54 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
 
   editItem(item: MenuItem) {
     this.editingItem = item;
-    this.formData = { ...item };
+    // Copia profunda de los grupos para no mutar el item en la lista
+    this.formData = { ...item, modifierGroups: this.cloneGroups(item.modifierGroups) };
     this.ingredientsText = item.ingredients?.join('\n') ?? '';
     this.saveError = '';
     this.showForm = true;
+  }
+
+  private cloneGroups(groups?: ModifierGroup[]): ModifierGroup[] {
+    return (groups ?? []).map(g => ({ ...g, options: g.options.map(o => ({ ...o })) }));
+  }
+
+  // --- Editor de modificadores ---
+
+  private newGroupId(): string {
+    return 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+  }
+
+  get modGroups(): ModifierGroup[] {
+    if (!this.formData.modifierGroups) this.formData.modifierGroups = [];
+    return this.formData.modifierGroups;
+  }
+
+  addModGroup() {
+    this.modGroups.push({
+      id: this.newGroupId(),
+      name: '',
+      required: false,
+      min: 0,
+      max: 1,
+      options: [{ name: '', price: 0 }]
+    });
+  }
+
+  removeModGroup(i: number) {
+    this.modGroups.splice(i, 1);
+  }
+
+  addModOption(group: ModifierGroup) {
+    group.options.push({ name: '', price: 0 });
+  }
+
+  removeModOption(group: ModifierGroup, j: number) {
+    group.options.splice(j, 1);
+  }
+
+  onRequiredChange(group: ModifierGroup) {
+    // Un grupo obligatorio implica al menos 1 selección
+    if (group.required && group.min < 1) group.min = 1;
   }
 
   async toggleAvailability(item: MenuItem) {
@@ -307,6 +351,11 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
       ? this.ingredientsText.split('\n').map(s => s.trim()).filter(Boolean)
       : [];
 
+    // Limpia grupos vacíos y opciones sin nombre
+    const modifierGroups = this.cloneGroups(this.formData.modifierGroups)
+      .map(g => ({ ...g, name: g.name.trim(), options: g.options.filter(o => o.name.trim()).map(o => ({ name: o.name.trim(), price: Number(o.price) || 0 })) }))
+      .filter(g => g.name && g.options.length);
+
     const payload: Partial<MenuItem> = {
       ...this.formData,
       name: this.formData.name!.trim(),
@@ -314,7 +363,8 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
       category: this.formData.category!.trim(),
       image: this.formData.image?.trim() || '',
       ingredients,
-      customizable: ingredients.length > 0
+      modifierGroups,
+      customizable: ingredients.length > 0 || modifierGroups.length > 0
     };
 
     this.isSaving = true;
@@ -390,7 +440,8 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
       image: '',
       available: true,
       customizable: false,
-      ingredients: []
+      ingredients: [],
+      modifierGroups: []
     };
   }
 }

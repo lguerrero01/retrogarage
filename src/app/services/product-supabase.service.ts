@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
-import { MenuItem } from '../models/types';
+import { MenuItem, ModifierGroup } from '../models/types';
 
 interface DbProduct {
   id: string;
@@ -11,9 +11,11 @@ interface DbProduct {
   images: string[];
   is_available: boolean;
   category: string;
+  modifier_groups?: ModifierGroup[];
 }
 
 function toMenuItem(p: DbProduct): MenuItem {
+  const groups = p.modifier_groups ?? [];
   return {
     id: p.id,
     name: p.name,
@@ -22,8 +24,9 @@ function toMenuItem(p: DbProduct): MenuItem {
     category: p.category ?? '',
     image: p.images?.[0] ?? '',
     available: p.is_available ?? true,
-    customizable: (p.ingredients?.length ?? 0) > 0,
-    ingredients: p.ingredients ?? []
+    customizable: (p.ingredients?.length ?? 0) > 0 || groups.length > 0,
+    ingredients: p.ingredients ?? [],
+    modifierGroups: groups
   };
 }
 
@@ -35,6 +38,7 @@ function toDbRow(item: Partial<MenuItem>): Partial<DbProduct> {
   if (item.category !== undefined) row.category = item.category;
   if (item.available !== undefined) row.is_available = item.available;
   if (item.ingredients !== undefined) row.ingredients = item.ingredients;
+  if (item.modifierGroups !== undefined) row.modifier_groups = item.modifierGroups;
   if (item.image !== undefined) row.images = item.image ? [item.image] : [];
   return row;
 }

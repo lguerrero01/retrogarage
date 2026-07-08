@@ -42,6 +42,12 @@
         <!-- Nombre + precio -->
         <div class="flex-1 min-w-0">
           <h4 class="font-semibold text-gray-800 text-sm leading-tight truncate">{{item.name}}</h4>
+          <p *ngFor="let m of item.selectedModifiers" class="text-[11px] text-gray-500 leading-tight">
+            » {{ m.option }}<span *ngIf="m.price"> (+${{ m.price.toFixed(2) }})</span>
+          </p>
+          <p *ngIf="item.removedIngredients?.length" class="text-[11px] text-amber-600 leading-tight">
+            sin {{ item.removedIngredients?.join(', ') }}
+          </p>
           <p class="text-[#ed450d] font-bold text-sm">${{(item.price * item.quantity).toFixed(2)}}</p>
           <p class="text-gray-400 text-xs">${{item.price.toFixed(2)}} c/u</p>
           <button *ngIf="isStaff" type="button" (click)="toggleHold(item.id)"

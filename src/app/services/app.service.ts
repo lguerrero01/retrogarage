@@ -32,9 +32,11 @@ interface DbProduct {
   images: string[];
   is_available: boolean;
   category: string;
+  modifier_groups?: MenuItem['modifierGroups'];
 }
 
 function dbProductToMenuItem(p: DbProduct): MenuItem {
+  const groups = p.modifier_groups ?? [];
   return {
     id: p.id,
     name: p.name,
@@ -43,8 +45,9 @@ function dbProductToMenuItem(p: DbProduct): MenuItem {
     category: p.category ?? '',
     image: p.images?.[0] ?? '',
     available: p.is_available ?? true,
-    customizable: (p.ingredients?.length ?? 0) > 0,
-    ingredients: p.ingredients ?? []
+    customizable: (p.ingredients?.length ?? 0) > 0 || groups.length > 0,
+    ingredients: p.ingredients ?? [],
+    modifierGroups: groups
   };
 }
 
@@ -177,7 +180,8 @@ export class AppService {
     const idx = currentCart.findIndex(c =>
       c.id === item.id &&
       JSON.stringify(c.selectedIngredients) === JSON.stringify(item.selectedIngredients) &&
-      JSON.stringify(c.removedIngredients) === JSON.stringify(item.removedIngredients)
+      JSON.stringify(c.removedIngredients) === JSON.stringify(item.removedIngredients) &&
+      JSON.stringify(c.selectedModifiers) === JSON.stringify(item.selectedModifiers)
     );
     if (idx !== -1) {
       const updated = [...currentCart];
