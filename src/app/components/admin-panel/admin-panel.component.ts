@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { LucideAngularModule, Plus, Edit, Trash2, Save, X, Eye, EyeOff, Upload, Tag, ChevronDown, Check, Globe, Users, ShieldAlert } from 'lucide-angular';
+import { LucideAngularModule, Plus, Edit, Trash2, Save, X, Eye, EyeOff, Upload, Tag, ChevronDown, Check, Globe, Users, ShieldAlert, Boxes } from 'lucide-angular';
 import { AppService } from '../../services/app.service';
 import { ProductSupabaseService } from '../../services/product-supabase.service';
 import { CategoryService } from '../../services/category.service';
@@ -40,6 +40,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
   Globe = Globe;
   Users = Users;
   ShieldAlert = ShieldAlert;
+  Boxes = Boxes;
 
   customerCount: number | null = null;
   isLoadingCustomers = true;
@@ -90,6 +91,45 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
   ) {}
 
   inventoryItems: InventoryItem[] = [];
+
+  // Editor de empaque (delivery)
+  showPackaging = false;
+  packagingDraft: { itemId: string; itemName: string; qty: number }[] = [];
+  isSavingPackaging = false;
+
+  openPackaging() {
+    this.packagingDraft = (this.configService.snapshot.packaging ?? []).map(p => ({ ...p }));
+    this.showPackaging = true;
+  }
+
+  addPackagingItem() {
+    this.packagingDraft.push({ itemId: '', itemName: '', qty: 1 });
+  }
+
+  removePackagingItem(i: number) {
+    this.packagingDraft.splice(i, 1);
+  }
+
+  onPackagingItemChange(row: { itemId: string; itemName: string }) {
+    const it = this.inventoryItems.find(x => x.id === row.itemId);
+    if (it) row.itemName = it.name;
+  }
+
+  async savePackaging() {
+    this.isSavingPackaging = true;
+    try {
+      const packaging = this.packagingDraft
+        .filter(p => p.itemId && (Number(p.qty) || 0) > 0)
+        .map(p => ({ itemId: p.itemId, itemName: p.itemName, qty: Number(p.qty) }));
+      await this.configService.save({ packaging });
+      this.showPackaging = false;
+      this.toast.success('Empaque guardado');
+    } catch {
+      this.toast.error('No se pudo guardar el empaque');
+    } finally {
+      this.isSavingPackaging = false;
+    }
+  }
 
   rateInput: number | null = null;
   isSavingRate = false;

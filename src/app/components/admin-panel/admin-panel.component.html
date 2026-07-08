@@ -24,6 +24,12 @@
           <span class="hidden sm:inline">Categorías</span>
         </button>
         <button
+          (click)="openPackaging()"
+          class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-2.5 sm:px-4 sm:py-3 rounded-lg font-bold flex items-center space-x-2 transition-colors flex-shrink-0">
+          <lucide-icon [img]="Boxes" class="h-5 w-5"></lucide-icon>
+          <span class="hidden sm:inline">Empaque</span>
+        </button>
+        <button
           (click)="goAudit()"
           class="bg-gray-700 hover:bg-gray-800 text-white px-3 py-2.5 sm:px-4 sm:py-3 rounded-lg font-bold flex items-center space-x-2 transition-colors flex-shrink-0">
           <lucide-icon [img]="ShieldAlert" class="h-5 w-5"></lucide-icon>
@@ -73,6 +79,54 @@
             <button (click)="saveRate()" [disabled]="isSavingRate"
                     class="bg-[#ed450d] hover:bg-[#ed450d]/90 text-white text-sm font-bold px-3 py-1.5 rounded-lg disabled:opacity-50">
               {{ isSavingRate ? '…' : 'Guardar' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Packaging Modal -->
+    <div *ngIf="showPackaging" (click)="showPackaging = false"
+         class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-fadeIn">
+      <div (click)="$event.stopPropagation()"
+           class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[85vh] overflow-y-auto animate-scaleIn">
+        <div class="flex items-center justify-between px-5 py-4 bg-amber-500 text-white rounded-t-2xl">
+          <h2 class="font-extrabold text-lg">Empaque para delivery</h2>
+          <button (click)="showPackaging = false" class="p-1 hover:bg-white/15 rounded-lg press-effect">
+            <lucide-icon [img]="X" class="h-5 w-5"></lucide-icon>
+          </button>
+        </div>
+        <div class="p-5">
+          <p class="text-xs text-gray-500 mb-3">Insumos que se descuentan por cada pedido delivery (bolsa, servilletas, envases…).</p>
+
+          <p *ngIf="inventoryItems.length === 0" class="text-xs text-gray-400 mb-2">
+            No hay insumos en el inventario todavía.
+          </p>
+
+          <div *ngFor="let p of packagingDraft; let pi = index" class="flex items-center gap-2 mb-2">
+            <select [(ngModel)]="p.itemId" [name]="'pack-item-'+pi" (ngModelChange)="onPackagingItemChange(p)"
+                    class="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-sm">
+              <option value="">Seleccionar insumo…</option>
+              <option *ngFor="let inv of inventoryItems" [value]="inv.id">{{ inv.name }} ({{ inv.unit }})</option>
+            </select>
+            <input type="number" min="0" step="0.5" [(ngModel)]="p.qty" [name]="'pack-qty-'+pi"
+                   class="w-20 px-2 py-2 border border-gray-300 rounded-lg text-sm">
+            <button type="button" (click)="removePackagingItem(pi)" class="text-gray-400 p-1 hover:text-red-500">
+              <lucide-icon [img]="X" class="h-4 w-4"></lucide-icon>
+            </button>
+          </div>
+
+          <button type="button" (click)="addPackagingItem()"
+                  class="text-sm font-bold text-amber-600 mt-1">+ Agregar insumo</button>
+
+          <div class="flex gap-3 pt-5">
+            <button (click)="showPackaging = false"
+              class="flex-1 py-3 rounded-xl font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 press-effect transition-colors">
+              Cancelar
+            </button>
+            <button (click)="savePackaging()" [disabled]="isSavingPackaging"
+              class="flex-1 py-3 rounded-xl font-semibold bg-amber-500 hover:bg-amber-600 text-white press-effect transition-colors disabled:opacity-50">
+              {{ isSavingPackaging ? 'Guardando…' : 'Guardar' }}
             </button>
           </div>
         </div>

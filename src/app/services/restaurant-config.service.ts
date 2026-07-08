@@ -51,6 +51,7 @@ export interface RestaurantConfig {
   delivery_fee: number;
   exchange_rate: number;   // Bs por 1 USD (Tasa Euro); 0 = sin configurar
   iva_rate: number;        // % de IVA para la factura (VE = 16)
+  packaging: { itemId: string; itemName: string; qty: number }[];  // empaque delivery
   updated_at: string;
 }
 
@@ -83,6 +84,7 @@ const DEFAULT_CONFIG: RestaurantConfig = {
   delivery_fee: 0,
   exchange_rate: 0,
   iva_rate: 16,
+  packaging: [],
   updated_at: ''
 };
 
@@ -96,6 +98,7 @@ function normalizeConfig(data: any): RestaurantConfig {
     delivery_fee: Number(data?.delivery_fee ?? 0),
     exchange_rate: Number(data?.exchange_rate ?? 0),
     iva_rate: Number(data?.iva_rate ?? 16),
+    packaging: Array.isArray(data?.packaging) ? data.packaging : [],
     stats: Array.isArray(data?.stats) && data.stats.length ? data.stats : DEFAULT_STATS
   };
 }
