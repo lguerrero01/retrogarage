@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, combineLatest } from 'rxjs';
-import { LucideAngularModule, ArrowLeft, Plus, Receipt, CheckCircle, Clock, ArrowRightLeft, X } from 'lucide-angular';
+import { LucideAngularModule, ArrowLeft, Plus, Receipt, CheckCircle, Clock, ArrowRightLeft, X, Split, Printer } from 'lucide-angular';
 import { SessionService } from '../../services/session.service';
 import { TableService } from '../../services/table.service';
 import { AppService } from '../../services/app.service';
@@ -83,17 +83,21 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
     <!-- Barra de acciones -->
     <div *ngIf="session as sess"
          class="fixed bottom-16 lg:bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-gray-100 p-3">
-      <div class="max-w-2xl mx-auto flex gap-2">
+      <div class="max-w-2xl mx-auto flex flex-wrap gap-2">
         <button (click)="addRound(sess)"
-                class="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl bg-[#ed450d] text-white font-bold press-effect">
+                class="flex-1 min-w-[45%] flex items-center justify-center gap-1.5 py-3 rounded-xl bg-[#ed450d] text-white font-bold press-effect">
           <lucide-icon [img]="Plus" class="h-5 w-5"></lucide-icon>Agregar pedido
         </button>
+        <button (click)="openSplit()" [disabled]="rounds.length === 0"
+                class="flex-1 min-w-[45%] flex items-center justify-center gap-1.5 py-3 rounded-xl bg-[#2a23b8] text-white font-bold press-effect disabled:opacity-50">
+          <lucide-icon [img]="Split" class="h-5 w-5"></lucide-icon>Dividir
+        </button>
         <button *ngIf="sess.status === 'open'" (click)="requestBill(sess)" [disabled]="working"
-                class="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl bg-amber-400 text-amber-900 font-bold press-effect disabled:opacity-50">
+                class="flex-1 min-w-[45%] flex items-center justify-center gap-1.5 py-3 rounded-xl bg-amber-400 text-amber-900 font-bold press-effect disabled:opacity-50">
           <lucide-icon [img]="Receipt" class="h-5 w-5"></lucide-icon>Pedir cuenta
         </button>
         <button (click)="closeSession(sess)" [disabled]="working"
-                class="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect disabled:opacity-50">
+                class="flex-1 min-w-[45%] flex items-center justify-center gap-1.5 py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect disabled:opacity-50">
           <lucide-icon [img]="CheckCircle" class="h-5 w-5"></lucide-icon>Cerrar mesa
         </button>
       </div>
@@ -122,11 +126,60 @@ import { TableSession, RestaurantTable, Order } from '../../models/types';
         <p *ngIf="moveTargets.length === 0" class="text-sm text-gray-400 text-center py-4">No hay otras mesas disponibles.</p>
       </div>
     </div>
+
+    <!-- Dividir cuenta -->
+    <div *ngIf="showSplit" class="fixed inset-0 z-50 bg-white flex flex-col">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+        <h2 class="text-lg font-black text-gray-900">Dividir cuenta · {{ tableLabel }}</h2>
+        <button (click)="closeSplit()" class="text-gray-400 press-effect">
+          <lucide-icon [img]="X" class="h-6 w-6"></lucide-icon>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 max-w-2xl mx-auto w-full">
+        <p class="text-xs text-gray-500 mb-3">Asigna cada ítem a una cuenta tocando su número.</p>
+        <div class="space-y-2">
+          <div *ngFor="let u of splitUnits" class="flex items-center justify-between gap-3 bg-gray-50 rounded-xl px-3 py-2">
+            <span class="text-sm font-semibold text-gray-700 truncate">{{ u.name }}</span>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <span class="text-sm font-bold text-gray-500">\${{ u.price.toFixed(2) }}</span>
+              <div class="flex gap-1">
+                <button *ngFor="let i of accountIndexes" (click)="assign(u, i)"
+                        class="h-7 w-7 rounded-full text-xs font-black press-effect"
+                        [class]="u.acct === i ? 'bg-[#2a23b8] text-white' : 'bg-gray-200 text-gray-500'">
+                  {{ i + 1 }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button (click)="addAccount()" [disabled]="splitAccounts >= 8"
+                class="mt-3 text-sm font-bold text-[#2a23b8] disabled:opacity-40">+ Agregar cuenta</button>
+
+        <!-- Resumen por cuenta -->
+        <div class="grid grid-cols-2 gap-2 mt-5">
+          <div *ngFor="let i of accountIndexes" class="border-2 border-gray-100 rounded-xl p-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-gray-500 uppercase">Cuenta {{ i + 1 }}</span>
+              <span class="text-lg font-black text-[#ed450d]">\${{ accountTotal(i).toFixed(2) }}</span>
+            </div>
+            <div class="text-[11px] text-gray-400">{{ accountUnits(i).length }} ítem(s)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-gray-100 max-w-2xl mx-auto w-full flex gap-2">
+        <button (click)="closeSplit()" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-700 font-bold press-effect">Volver</button>
+        <button (click)="printSplit()" class="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl bg-[#ed450d] text-white font-bold press-effect">
+          <lucide-icon [img]="Printer" class="h-5 w-5"></lucide-icon>Imprimir cuentas
+        </button>
+      </div>
+    </div>
   `
 })
 export class SessionDetailComponent implements OnInit, OnDestroy {
   ArrowLeft = ArrowLeft; Plus = Plus; Receipt = Receipt; CheckCircle = CheckCircle; Clock = Clock;
-  ArrowRightLeft = ArrowRightLeft; X = X;
+  ArrowRightLeft = ArrowRightLeft; X = X; Split = Split; Printer = Printer;
 
   sessionId = '';
   session: TableSession | null = null;
@@ -137,6 +190,11 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   working = false;
   allTables: RestaurantTable[] = [];
   movingOrder: Order | null = null;
+
+  // Dividir cuenta
+  showSplit = false;
+  splitAccounts = 2;
+  splitUnits: { id: number; name: string; price: number; acct: number }[] = [];
 
   private subs: Subscription[] = [];
 
@@ -219,6 +277,89 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
       customerName: sess.customerName
     });
     this.router.navigate(['/menu']);
+  }
+
+  // ── Dividir cuenta ──────────────────────────────────────────
+
+  openSplit() {
+    let id = 0;
+    this.splitUnits = [];
+    for (const round of this.rounds) {
+      for (const it of round.items) {
+        for (let q = 0; q < it.quantity; q++) {
+          this.splitUnits.push({ id: id++, name: it.name, price: it.price, acct: 0 });
+        }
+      }
+    }
+    this.splitAccounts = 2;
+    this.showSplit = true;
+  }
+
+  closeSplit() { this.showSplit = false; }
+
+  get accountIndexes(): number[] {
+    return Array.from({ length: this.splitAccounts }, (_, i) => i);
+  }
+
+  addAccount() { if (this.splitAccounts < 8) this.splitAccounts++; }
+
+  assign(unit: { acct: number }, acct: number) { unit.acct = acct; }
+
+  accountTotal(i: number): number {
+    return this.splitUnits.filter(u => u.acct === i).reduce((s, u) => s + u.price, 0);
+  }
+
+  accountUnits(i: number): { id: number; name: string; price: number; acct: number }[] {
+    return this.splitUnits.filter(u => u.acct === i);
+  }
+
+  printSplit() {
+    const html = this.buildSplitHtml();
+    const win = window.open('', '_blank', 'width=420,height=640');
+    if (!win) { this.toast.warning('Permite las ventanas emergentes para imprimir'); return; }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  }
+
+  private buildSplitHtml(): string {
+    const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+    const tickets = this.accountIndexes.map((i, idx) => {
+      const units = this.accountUnits(i);
+      if (!units.length) return '';
+      // Agrupar por nombre
+      const grouped = new Map<string, { qty: number; total: number; price: number }>();
+      for (const u of units) {
+        const g = grouped.get(u.name) ?? { qty: 0, total: 0, price: u.price };
+        g.qty++; g.total += u.price;
+        grouped.set(u.name, g);
+      }
+      const rows = [...grouped.entries()].map(([name, g]) =>
+        `<div class="row"><span>${g.qty}x ${esc(name)}</span><span>$${g.total.toFixed(2)}</span></div>`).join('');
+      const total = this.accountTotal(i);
+      const pb = idx < this.accountIndexes.filter(k => this.accountUnits(k).length).length - 1 ? 'page-break-after:always;' : '';
+      return `<div class="ticket" style="${pb}">
+        <div class="center bold big">RETRO GARAGE</div>
+        <div class="center">${esc(this.tableLabel)} · Cuenta ${i + 1}</div>
+        <div class="sep"></div>
+        ${rows}
+        <div class="sep"></div>
+        <div class="row bold big"><span>TOTAL</span><span>$${total.toFixed(2)}</span></div>
+        <div class="center small">¡Gracias!</div>
+      </div>`;
+    }).join('');
+
+    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Cuentas divididas</title>
+    <style>
+      @page { size: 80mm auto; margin: 0; }
+      body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0; }
+      .ticket { padding: 10px; }
+      .center { text-align: center; } .bold { font-weight: bold; } .big { font-size: 16px; } .small { font-size: 10px; margin-top: 6px; }
+      .row { display: flex; justify-content: space-between; margin: 3px 0; }
+      .sep { border-top: 1px dashed #000; margin: 6px 0; }
+    </style></head><body>${tickets}
+    <script>window.addEventListener('load',function(){setTimeout(function(){window.print();},150);});</script>
+    </body></html>`;
   }
 
   async requestBill(sess: TableSession) {
