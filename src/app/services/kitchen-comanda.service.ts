@@ -1,13 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { Order, CartItem } from '../models/types';
-import { PrintService } from './print.service';
+import { Receipt, ReceiptBuilder } from '../models/receipt';
+import { ReceiptService } from './receipt.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class KitchenComandaService {
 
-  private readonly printService = inject(PrintService);
+  private readonly receipts = inject(ReceiptService);
 
   private readonly RESTAURANT_NAME = 'Retro Garage';
 
@@ -27,158 +28,93 @@ export class KitchenComandaService {
       .sort((a, b) => a.station.localeCompare(b.station));
   }
 
-  /** HTML de la comanda completa (todas las estaciones). */
-  generateComandaHtml(order: Order): string {
-    const body = this.groupByStation(order.items)
-      .map(g => this.renderStationBlock(order, g.station, g.items, false))
-      .join('<div class="double-sep"></div>');
-    return this.wrapDocument(order, body);
+  /** Comanda completa: todas las estaciones en un solo ticket. */
+  generateComandaReceipt(order: Order): Receipt {
+    const b = new ReceiptBuilder(`Comanda #${order.id.slice(-6)}`);
+    this.appendHeader(b, order);
+
+    const groups = this.groupByStation(order.items);
+    groups.forEach((g, i) => {
+      if (i > 0) b.separator('=');
+      b.text(`» ${g.station}`, { bold: true });
+      this.appendStationBlock(b, g.items);
+    });
+
+    if (order.customer.notes) {
+      b.separator()
+        .text('NOTAS DEL PEDIDO:', { bold: true })
+        .text(order.customer.notes);
+    }
+
+    this.appendFooter(b);
+    return b.build();
   }
 
   /**
-   * HTML con una comanda independiente por estación (separadas por corte de página).
-   * Cada estación imprime su propio ticket para enviarla a su puesto.
+   * Una comanda independiente por estación, para repartir a cada puesto.
+   * En HTML se separan con salto de página; en térmica, con un corte.
    */
-  generateByStationHtml(order: Order): string {
-    const groups = this.groupByStation(order.items);
-    const tickets = groups
-      .map((g, i) => {
-        const block = this.renderStationBlock(order, g.station, g.items, true);
-        const pageBreak = i < groups.length - 1 ? 'style="page-break-after: always;"' : '';
-        return `<div class="ticket" ${pageBreak}>${this.headerHtml(order, g.station)}${block}${this.footerHtml()}</div>`;
-      })
-      .join('');
-    return this.docShell(order, tickets);
+  generateByStationReceipts(order: Order): Receipt[] {
+    return this.groupByStation(order.items).map(g => {
+      const b = new ReceiptBuilder(`Comanda #${order.id.slice(-6)}`);
+      this.appendHeader(b, order, g.station);
+      this.appendStationBlock(b, g.items);
+      this.appendFooter(b);
+      return b.build();
+    });
   }
 
   printComanda(order: Order): void {
-    this.openPrint(this.generateComandaHtml(order));
+    this.receipts.print(this.generateComandaReceipt(order));
   }
 
   printByStation(order: Order): void {
-    this.openPrint(this.generateByStationHtml(order));
+    this.receipts.print(this.generateByStationReceipts(order));
   }
 
-  // ─── Render helpers ─────────────────────────────────────────
+  // ─── Bloques del ticket ─────────────────────────────────────
 
-  private headerHtml(order: Order, station?: string): string {
+  private appendHeader(b: ReceiptBuilder, order: Order, station?: string): void {
     const ts = new Date(order.timestamp);
-    const fecha = ts.toLocaleDateString('es-ES');
-    const hora = ts.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-    const tipo = this.formatOrderType(order.orderType);
-    return `
-      <div class="header center">
-        <div class="bold big">${this.escape(this.RESTAURANT_NAME)}</div>
-        <div class="bold">COMANDA DE COCINA</div>
-        ${station ? `<div class="station">ESTACIÓN: ${this.escape(station)}</div>` : ''}
-      </div>
-      <div class="double-sep"></div>
-      <div class="meta">
-        <div class="meta-row"><span class="bold">Pedido:</span><span class="bold xl">#${order.id.slice(-6)}</span></div>
-        <div class="meta-row"><span>Fecha:</span><span>${fecha}</span></div>
-        <div class="meta-row"><span>Hora:</span><span>${hora}</span></div>
-        <div class="meta-row"><span>Tipo:</span><span class="bold">${tipo}</span></div>
-        <div class="meta-row"><span>Cliente:</span><span>${this.escape(order.customer.name || '-')}</span></div>
-        ${order.customer.table ? `<div class="meta-row"><span>Mesa:</span><span class="bold">${this.escape(order.customer.table)}</span></div>` : ''}
-        ${order.customer.phone ? `<div class="meta-row"><span>Tel:</span><span>${this.escape(order.customer.phone)}</span></div>` : ''}
-      </div>`;
+    b.text(this.RESTAURANT_NAME, { align: 'center', bold: true, size: 'large' })
+      .text('COMANDA DE COCINA', { align: 'center', bold: true })
+      .when(station, x => x.text(`ESTACIÓN: ${station}`, { align: 'center', bold: true }))
+      .separator('=')
+      .row('Pedido:', `#${order.id.slice(-6)}`, { bold: true, size: 'large' })
+      .row('Fecha:', ts.toLocaleDateString('es-ES'))
+      .row('Hora:', ts.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }))
+      .row('Tipo:', this.formatOrderType(order.orderType), { bold: true })
+      .row('Cliente:', order.customer.name || '-')
+      .when(order.customer.table, x => x.row('Mesa:', order.customer.table!, { bold: true }))
+      .when(order.customer.phone, x => x.row('Tel:', order.customer.phone!));
   }
 
-  private renderStationBlock(order: Order, station: string, items: CartItem[], standalone: boolean): string {
+  private appendStationBlock(b: ReceiptBuilder, items: CartItem[]): void {
     const units = items.reduce((acc, it) => acc + it.quantity, 0);
-    const stationLabel = standalone ? '' : `<div class="bold station-inline">» ${this.escape(station)}</div>`;
-    const notes = !standalone && order.customer.notes ? '' : ''; // las notas van una vez, ver footer/full
-    return `
-      ${stationLabel}
-      <div class="sep"></div>
-      <div class="bold center">ARTICULOS (${units})</div>
-      <div class="sep"></div>
-      ${items.map(item => this.renderItem(item)).join('')}
-      ${notes}`;
+    b.separator()
+      .text(`ARTICULOS (${units})`, { align: 'center', bold: true })
+      .separator();
+    for (const item of items) this.appendItem(b, item);
   }
 
-  private footerHtml(): string {
-    return `
-      <div class="double-sep"></div>
-      <div class="footer">
-        Impreso: ${new Date().toLocaleString('es-ES')}<br>
-        -- ${this.escape(this.RESTAURANT_NAME)} --
-      </div>`;
+  private appendItem(b: ReceiptBuilder, item: CartItem): void {
+    b.text(`${item.quantity}x ${item.name}`, { bold: true });
+
+    for (const m of item.selectedModifiers ?? []) {
+      b.text(`   » ${m.group}: ${m.option}`, { bold: true, size: 'small' });
+    }
+    if (item.selectedIngredients?.length) {
+      b.text(`   + ${item.selectedIngredients.join(', ')}`, { size: 'small' });
+    }
+    if (item.removedIngredients?.length) {
+      b.text(`   SIN: ${item.removedIngredients.join(', ')}`, { size: 'small' });
+    }
   }
 
-  private wrapDocument(order: Order, body: string): string {
-    const notes = order.customer.notes
-      ? `<div class="sep"></div><div class="bold">NOTAS DEL PEDIDO:</div><div class="notes-box">${this.escape(order.customer.notes)}</div>`
-      : '';
-    const inner = `${this.headerHtml(order)}${body}${notes}${this.footerHtml()}`;
-    return this.docShell(order, `<div class="ticket">${inner}</div>`);
-  }
-
-  private docShell(order: Order, inner: string): string {
-    return `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <title>Comanda #${order.id.slice(-6)}</title>
-  <style>
-    @page { size: 80mm auto; margin: 0; }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; }
-    body { font-family: 'Courier New', monospace; font-size: 12px; color: #000; background: #fff; width: 80mm; }
-    .ticket { padding: 8px 10px; }
-    .center { text-align: center; }
-    .bold { font-weight: bold; }
-    .big { font-size: 16px; }
-    .xl { font-size: 20px; }
-    .station { font-size: 14px; font-weight: bold; margin-top: 2px; border: 1px solid #000; display: inline-block; padding: 1px 8px; }
-    .station-inline { font-size: 14px; margin-top: 4px; }
-    .sep { border-top: 1px dashed #000; margin: 6px 0; }
-    .double-sep { border-top: 2px solid #000; margin: 6px 0; }
-    .header { margin-bottom: 4px; }
-    .meta { font-size: 11px; line-height: 1.4; }
-    .meta-row { display: flex; justify-content: space-between; }
-    .item { margin: 6px 0; }
-    .item-line { display: flex; align-items: flex-start; }
-    .item-qty { min-width: 28px; font-weight: bold; font-size: 14px; }
-    .item-name { flex: 1; font-weight: bold; font-size: 13px; text-transform: uppercase; word-wrap: break-word; }
-    .item-mod { margin-left: 28px; font-size: 11px; font-style: italic; }
-    .item-mod.rm { text-decoration: line-through; }
-    .notes-box { border: 1px solid #000; padding: 4px 6px; margin-top: 4px; font-size: 11px; }
-    .footer { margin-top: 8px; font-size: 10px; text-align: center; }
-  </style>
-</head>
-<body>
-  ${inner}
-</body>
-</html>`;
-  }
-
-  private openPrint(html: string): void {
-    this.printService.print(html);
-  }
-
-  private renderItem(item: CartItem): string {
-    const mods = item.selectedModifiers?.length
-      ? item.selectedModifiers
-          .map(m => `<div class="item-mod bold">» ${this.escape(m.group)}: ${this.escape(m.option)}</div>`)
-          .join('')
-      : '';
-    const adds = item.selectedIngredients?.length
-      ? `<div class="item-mod add">+ ${item.selectedIngredients.map(i => this.escape(i)).join(', ')}</div>`
-      : '';
-    const removes = item.removedIngredients?.length
-      ? `<div class="item-mod rm">SIN: ${item.removedIngredients.map(i => this.escape(i)).join(', ')}</div>`
-      : '';
-    return `
-      <div class="item">
-        <div class="item-line">
-          <span class="item-qty">${item.quantity}x</span>
-          <span class="item-name">${this.escape(item.name)}</span>
-        </div>
-        ${mods}
-        ${adds}
-        ${removes}
-      </div>`;
+  private appendFooter(b: ReceiptBuilder): void {
+    b.separator('=')
+      .text(`Impreso: ${new Date().toLocaleString('es-ES')}`, { align: 'center', size: 'small' })
+      .text(`-- ${this.RESTAURANT_NAME} --`, { align: 'center', size: 'small' });
   }
 
   private formatOrderType(type?: Order['orderType']): string {
@@ -191,14 +127,5 @@ export class KitchenComandaService {
       default:
         return 'EN LOCAL';
     }
-  }
-
-  private escape(value: string): string {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 }
