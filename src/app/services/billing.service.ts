@@ -1,11 +1,14 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { Order, DailySummary, Invoice } from '../models/types';
+import { PrintService } from './print.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class BillingService {
+  private readonly printService = inject(PrintService);
+
   private invoicesSubject = new BehaviorSubject<Invoice[]>(this.getStoredInvoices());
   invoices$ = this.invoicesSubject.asObservable();
 
@@ -98,23 +101,11 @@ export class BillingService {
   }
 
   printInvoice(invoice: Invoice) {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-
-    const invoiceHtml = this.generateInvoiceHtml(invoice);
-    printWindow.document.write(invoiceHtml);
-    printWindow.document.close();
-    printWindow.print();
+    this.printService.print(this.generateInvoiceHtml(invoice));
   }
 
   printDailySummary(summary: DailySummary, orders: Order[]) {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-
-    const summaryHtml = this.generateDailySummaryHtml(summary, orders);
-    printWindow.document.write(summaryHtml);
-    printWindow.document.close();
-    printWindow.print();
+    this.printService.print(this.generateDailySummaryHtml(summary, orders));
   }
 
   private generateInvoiceHtml(invoice: Invoice): string {

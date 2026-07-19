@@ -1,10 +1,13 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Order, CartItem } from '../models/types';
+import { PrintService } from './print.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class KitchenComandaService {
+
+  private readonly printService = inject(PrintService);
 
   private readonly RESTAURANT_NAME = 'Retro Garage';
 
@@ -25,20 +28,18 @@ export class KitchenComandaService {
   }
 
   /** HTML de la comanda completa (todas las estaciones). */
-  generateComandaHtml(order: Order, opts: { autoPrint?: boolean } = {}): string {
-    const autoPrint = opts.autoPrint ?? false;
+  generateComandaHtml(order: Order): string {
     const body = this.groupByStation(order.items)
       .map(g => this.renderStationBlock(order, g.station, g.items, false))
       .join('<div class="double-sep"></div>');
-    return this.wrapDocument(order, body, autoPrint);
+    return this.wrapDocument(order, body);
   }
 
   /**
    * HTML con una comanda independiente por estación (separadas por corte de página).
    * Cada estación imprime su propio ticket para enviarla a su puesto.
    */
-  generateByStationHtml(order: Order, opts: { autoPrint?: boolean } = {}): string {
-    const autoPrint = opts.autoPrint ?? false;
+  generateByStationHtml(order: Order): string {
     const groups = this.groupByStation(order.items);
     const tickets = groups
       .map((g, i) => {
@@ -47,15 +48,15 @@ export class KitchenComandaService {
         return `<div class="ticket" ${pageBreak}>${this.headerHtml(order, g.station)}${block}${this.footerHtml()}</div>`;
       })
       .join('');
-    return this.docShell(order, tickets, autoPrint);
+    return this.docShell(order, tickets);
   }
 
   printComanda(order: Order): void {
-    this.openPrint(this.generateComandaHtml(order, { autoPrint: true }));
+    this.openPrint(this.generateComandaHtml(order));
   }
 
   printByStation(order: Order): void {
-    this.openPrint(this.generateByStationHtml(order, { autoPrint: true }));
+    this.openPrint(this.generateByStationHtml(order));
   }
 
   // ─── Render helpers ─────────────────────────────────────────
@@ -105,15 +106,15 @@ export class KitchenComandaService {
       </div>`;
   }
 
-  private wrapDocument(order: Order, body: string, autoPrint: boolean): string {
+  private wrapDocument(order: Order, body: string): string {
     const notes = order.customer.notes
       ? `<div class="sep"></div><div class="bold">NOTAS DEL PEDIDO:</div><div class="notes-box">${this.escape(order.customer.notes)}</div>`
       : '';
     const inner = `${this.headerHtml(order)}${body}${notes}${this.footerHtml()}`;
-    return this.docShell(order, `<div class="ticket">${inner}</div>`, autoPrint);
+    return this.docShell(order, `<div class="ticket">${inner}</div>`);
   }
 
-  private docShell(order: Order, inner: string, autoPrint: boolean): string {
+  private docShell(order: Order, inner: string): string {
     return `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -148,24 +149,12 @@ export class KitchenComandaService {
 </head>
 <body>
   ${inner}
-  ${autoPrint ? `<script>
-    window.addEventListener('load', function () {
-      setTimeout(function () { window.focus(); window.print(); }, 150);
-    });
-  </script>` : ''}
 </body>
 </html>`;
   }
 
   private openPrint(html: string): void {
-    const win = window.open('', '_blank', 'width=420,height=640');
-    if (!win) {
-      console.warn('No se pudo abrir la ventana de impresión (popup bloqueado).');
-      return;
-    }
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+    this.printService.print(html);
   }
 
   private renderItem(item: CartItem): string {
