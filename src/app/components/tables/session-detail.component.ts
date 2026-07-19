@@ -13,6 +13,9 @@ import { RestaurantConfigService } from '../../services/restaurant-config.servic
 import { CreditService } from '../../services/credit.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
+import { ReceiptService } from '../../services/receipt.service';
+// `Receipt` colisiona con el icono homónimo de lucide-angular importado arriba.
+import { Receipt as ReceiptDoc, ReceiptBuilder } from '../../models/receipt';
 import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, CreditCustomer } from '../../models/types';
 
 @Component({
@@ -355,7 +358,8 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     public currency: CurrencyService,
     private payments: PaymentService,
     private restaurantConfig: RestaurantConfigService,
-    private credit: CreditService
+    private credit: CreditService,
+    private receipts: ReceiptService
   ) {}
 
   // Fiado (a la cuenta)
@@ -406,64 +410,48 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   printFactura() {
-    const html = this.buildFacturaHtml();
-    const win = window.open('', '_blank', 'width=420,height=640');
-    if (!win) { this.toast.warning('Permite las ventanas emergentes para imprimir'); return; }
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+    this.receipts.print(this.buildFacturaReceipt());
   }
 
-  private buildFacturaHtml(): string {
+  private buildFacturaReceipt(): ReceiptDoc {
     const cfg = this.restaurantConfig.snapshot;
-    const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
     const grand = this.grandTotal;
     const ivaRate = Number(cfg.iva_rate) || 16;
     const base = this.facturaIva ? grand / (1 + ivaRate / 100) : grand;
     const ivaAmount = grand - base;
     const rate = this.currency.rate;
 
-    const rows = this.facturaItems()
-      .map(i => `<div class="row"><span>${i.qty}x ${esc(i.name)}</span><span>$${i.total.toFixed(2)}</span></div>`).join('');
+    const b = new ReceiptBuilder(`Factura ${this.tableLabel}`)
+      .text(cfg.name || 'Retro Garage', { align: 'center', bold: true, size: 'large' })
+      .when(cfg.address, x => x.text(cfg.address, { align: 'center', size: 'small' }))
+      .separator()
+      .row('Cliente:', this.session?.customerName || '-', { size: 'small' })
+      .row(this.tableLabel, new Date().toLocaleString('es-VE'), { size: 'small' })
+      .separator();
 
-    const ivaBlock = this.facturaIva
-      ? `<div class="row"><span>Base imponible</span><span>$${base.toFixed(2)}</span></div>
-         <div class="row"><span>IVA (${ivaRate}%)</span><span>$${ivaAmount.toFixed(2)}</span></div>`
-      : `<div class="row small"><span>Sin IVA</span><span></span></div>`;
+    for (const i of this.facturaItems()) {
+      b.row(`${i.qty}x ${i.name}`, `$${i.total.toFixed(2)}`);
+    }
 
-    const bsBlock = rate > 0
-      ? `<div class="row bold"><span>Total Bs</span><span>${this.currency.formatBs(grand * rate)}</span></div>
-         <div class="row small"><span>Tasa</span><span>${this.currency.formatBs(rate)} / $1</span></div>`
-      : '';
+    b.separator()
+      .row('Subtotal', `$${this.total.toFixed(2)}`)
+      .when(this.tipAmount > 0, x => x.row('Propina', `$${this.tipAmount.toFixed(2)}`));
 
-    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Factura ${esc(this.tableLabel)}</title>
-    <style>
-      @page { size: 80mm auto; margin: 0; }
-      body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0; }
-      .ticket { padding: 10px; }
-      .center { text-align: center; } .bold { font-weight: bold; } .big { font-size: 16px; }
-      .small { font-size: 10px; color: #333; }
-      .row { display: flex; justify-content: space-between; margin: 3px 0; }
-      .sep { border-top: 1px dashed #000; margin: 6px 0; }
-    </style></head><body><div class="ticket">
-      <div class="center bold big">${esc(cfg.name || 'Retro Garage')}</div>
-      <div class="center small">${esc(cfg.address || '')}</div>
-      <div class="sep"></div>
-      <div class="row small"><span>Cliente:</span><span>${esc(this.session?.customerName || '-')}</span></div>
-      <div class="row small"><span>${esc(this.tableLabel)}</span><span>${new Date().toLocaleString('es-VE')}</span></div>
-      <div class="sep"></div>
-      ${rows}
-      <div class="sep"></div>
-      <div class="row"><span>Subtotal</span><span>$${this.total.toFixed(2)}</span></div>
-      ${this.tipAmount > 0 ? `<div class="row"><span>Propina</span><span>$${this.tipAmount.toFixed(2)}</span></div>` : ''}
-      ${ivaBlock}
-      <div class="row bold big"><span>TOTAL</span><span>$${grand.toFixed(2)}</span></div>
-      ${bsBlock}
-      <div class="sep"></div>
-      <div class="center small">¡Gracias por su visita!</div>
-    </div>
-    <script>window.addEventListener('load',function(){setTimeout(function(){window.print();},150);});</script>
-    </body></html>`;
+    if (this.facturaIva) {
+      b.row('Base imponible', `$${base.toFixed(2)}`)
+       .row(`IVA (${ivaRate}%)`, `$${ivaAmount.toFixed(2)}`);
+    } else {
+      b.row('Sin IVA', '', { size: 'small' });
+    }
+
+    b.row('TOTAL', `$${grand.toFixed(2)}`, { bold: true, size: 'large' })
+      .when(rate > 0, x => x
+        .row('Total Bs', this.currency.formatBs(grand * rate), { bold: true })
+        .row('Tasa', `${this.currency.formatBs(rate)} / $1`, { size: 'small' }))
+      .separator()
+      .text('¡Gracias por su visita!', { align: 'center', size: 'small' });
+
+    return b.build();
   }
 
   // ── Cobro (pagos mixtos + propina) ──────────────────────────
@@ -690,53 +678,39 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   printSplit() {
-    const html = this.buildSplitHtml();
-    const win = window.open('', '_blank', 'width=420,height=640');
-    if (!win) { this.toast.warning('Permite las ventanas emergentes para imprimir'); return; }
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+    this.receipts.print(this.buildSplitReceipts());
   }
 
-  private buildSplitHtml(): string {
-    const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
-    const tickets = this.accountIndexes.map((i, idx) => {
-      const units = this.accountUnits(i);
-      if (!units.length) return '';
-      // Agrupar por nombre
-      const grouped = new Map<string, { qty: number; total: number; price: number }>();
-      for (const u of units) {
-        const g = grouped.get(u.name) ?? { qty: 0, total: 0, price: u.price };
-        g.qty++; g.total += u.price;
-        grouped.set(u.name, g);
-      }
-      const rows = [...grouped.entries()].map(([name, g]) =>
-        `<div class="row"><span>${g.qty}x ${esc(name)}</span><span>$${g.total.toFixed(2)}</span></div>`).join('');
-      const total = this.accountTotal(i);
-      const pb = idx < this.accountIndexes.filter(k => this.accountUnits(k).length).length - 1 ? 'page-break-after:always;' : '';
-      return `<div class="ticket" style="${pb}">
-        <div class="center bold big">RETRO GARAGE</div>
-        <div class="center">${esc(this.tableLabel)} · Cuenta ${i + 1}</div>
-        <div class="sep"></div>
-        ${rows}
-        <div class="sep"></div>
-        <div class="row bold big"><span>TOTAL</span><span>$${total.toFixed(2)}</span></div>
-        ${this.currency.hasRate() ? `<div class="row bold"><span>En Bs</span><span>${this.currency.formatBs(this.currency.toBs(total))}</span></div>` : ''}
-        <div class="center small">¡Gracias!</div>
-      </div>`;
-    }).join('');
+  private buildSplitReceipts(): ReceiptDoc[] {
+    return this.accountIndexes
+      .filter(i => this.accountUnits(i).length)
+      .map(i => {
+        // Agrupar por nombre
+        const grouped = new Map<string, { qty: number; total: number }>();
+        for (const u of this.accountUnits(i)) {
+          const g = grouped.get(u.name) ?? { qty: 0, total: 0 };
+          g.qty++; g.total += u.price;
+          grouped.set(u.name, g);
+        }
+        const total = this.accountTotal(i);
 
-    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Cuentas divididas</title>
-    <style>
-      @page { size: 80mm auto; margin: 0; }
-      body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0; }
-      .ticket { padding: 10px; }
-      .center { text-align: center; } .bold { font-weight: bold; } .big { font-size: 16px; } .small { font-size: 10px; margin-top: 6px; }
-      .row { display: flex; justify-content: space-between; margin: 3px 0; }
-      .sep { border-top: 1px dashed #000; margin: 6px 0; }
-    </style></head><body>${tickets}
-    <script>window.addEventListener('load',function(){setTimeout(function(){window.print();},150);});</script>
-    </body></html>`;
+        const b = new ReceiptBuilder('Cuentas divididas')
+          .text('RETRO GARAGE', { align: 'center', bold: true, size: 'large' })
+          .text(`${this.tableLabel} · Cuenta ${i + 1}`, { align: 'center' })
+          .separator();
+
+        for (const [name, g] of grouped) {
+          b.row(`${g.qty}x ${name}`, `$${g.total.toFixed(2)}`);
+        }
+
+        return b.separator()
+          .row('TOTAL', `$${total.toFixed(2)}`, { bold: true, size: 'large' })
+          .when(this.currency.hasRate(), x =>
+            x.row('En Bs', this.currency.formatBs(this.currency.toBs(total)), { bold: true }))
+          .spacer()
+          .text('¡Gracias!', { align: 'center', size: 'small' })
+          .build();
+      });
   }
 
   async requestBill(sess: TableSession) {
