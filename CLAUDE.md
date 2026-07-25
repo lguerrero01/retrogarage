@@ -98,10 +98,29 @@ Servicios en `src/app/services/` (26): `app.service` (carrito, pedidos, menú),
 
 ### Impresión de recibos
 
-Capa genérica desacoplada del medio de salida:
-`models/receipt.ts` → `ReceiptService` → implementación de `ReceiptRenderer`.
-Hoy solo existe `HtmlReceiptRenderer` (imprime vía iframe oculto con CSS de
-80 mm).
+**Todo lo que se imprime pasa por un único camino.** No armes HTML a mano ni
+llames a `window.print()` en un componente:
+
+```
+ReceiptTemplatesService  →  ReceiptService  →  ReceiptRenderer
+   (qué dice el ticket)      (punto único)      (HtmlReceiptRenderer hoy)
+```
+
+- `models/receipt.ts` — `ReceiptBuilder`, primitivas que una térmica puede
+  reproducir (texto, fila etiqueta/valor, separador, espaciado). Nada de CSS.
+- `ReceiptTemplatesService` — **la fábrica de tickets**: `tableInvoice`,
+  `splitAccounts`, `orderInvoice`, `dailySummary`, más `header`/`totals`/
+  `footer` compartidos. Carga la config del negocio en su constructor, así que
+  cualquier ticket sale con nombre/dirección/teléfono reales y el total en Bs
+  sin que la vista tenga que hacer nada.
+- `KitchenComandaService` — comandas de cocina (misma capa, plantilla propia
+  por ser de otro dominio; toma el nombre del local de `businessName`).
+- `PrintService` es un detalle interno de `HtmlReceiptRenderer`; **no lo
+  inyectes** en otro sitio.
+
+Para un ticket nuevo: añade un método a `ReceiptTemplatesService` y llama a
+`receipts.print(...)`. Cambiar el encabezado o la moneda se hace una sola vez y
+aplica a todos.
 
 ⚠️ **`window.print()` NO está implementado en el WebView de Capacitor.** En la
 tablet no aparece ningún diálogo de impresión, por más que funcione en Chrome de

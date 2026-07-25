@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Order, CartItem } from '../models/types';
 import { Receipt, ReceiptBuilder } from '../models/receipt';
 import { ReceiptService } from './receipt.service';
+import { ReceiptTemplatesService } from './receipt-templates.service';
 
 @Injectable({
   providedIn: 'root'
@@ -9,8 +10,12 @@ import { ReceiptService } from './receipt.service';
 export class KitchenComandaService {
 
   private readonly receipts = inject(ReceiptService);
+  private readonly templates = inject(ReceiptTemplatesService);
 
-  private readonly RESTAURANT_NAME = 'Retro Garage';
+  /** Nombre real del local: renombrarlo en admin se refleja en la comanda. */
+  private get restaurantName(): string {
+    return this.templates.businessName;
+  }
 
   /** Estación por defecto para productos sin categoría. */
   private readonly DEFAULT_STATION = 'General';
@@ -76,7 +81,7 @@ export class KitchenComandaService {
 
   private appendHeader(b: ReceiptBuilder, order: Order, station?: string): void {
     const ts = new Date(order.timestamp);
-    b.text(this.RESTAURANT_NAME, { align: 'center', bold: true, size: 'large' })
+    b.text(this.restaurantName, { align: 'center', bold: true, size: 'large' })
       .text('COMANDA DE COCINA', { align: 'center', bold: true })
       .when(station, x => x.text(`ESTACIÓN: ${station}`, { align: 'center', bold: true }))
       .separator('=')
@@ -114,7 +119,7 @@ export class KitchenComandaService {
   private appendFooter(b: ReceiptBuilder): void {
     b.separator('=')
       .text(`Impreso: ${new Date().toLocaleString('es-ES')}`, { align: 'center', size: 'small' })
-      .text(`-- ${this.RESTAURANT_NAME} --`, { align: 'center', size: 'small' });
+      .text(`-- ${this.restaurantName} --`, { align: 'center', size: 'small' });
   }
 
   private formatOrderType(type?: Order['orderType']): string {

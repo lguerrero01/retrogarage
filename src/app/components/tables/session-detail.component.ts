@@ -9,13 +9,11 @@ import { TableService } from '../../services/table.service';
 import { AppService } from '../../services/app.service';
 import { CurrencyService } from '../../services/currency.service';
 import { PaymentService } from '../../services/payment.service';
-import { RestaurantConfigService } from '../../services/restaurant-config.service';
 import { CreditService } from '../../services/credit.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { ReceiptService } from '../../services/receipt.service';
-// `Receipt` colisiona con el icono homónimo de lucide-angular importado arriba.
-import { Receipt as ReceiptDoc, ReceiptBuilder } from '../../models/receipt';
+import { ReceiptTemplatesService, ReceiptLineItem } from '../../services/receipt-templates.service';
 import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, CreditCustomer } from '../../models/types';
 
 @Component({
@@ -357,9 +355,9 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     private confirm: ConfirmDialogService,
     public currency: CurrencyService,
     private payments: PaymentService,
-    private restaurantConfig: RestaurantConfigService,
     private credit: CreditService,
-    private receipts: ReceiptService
+    private receipts: ReceiptService,
+    private templates: ReceiptTemplatesService
   ) {}
 
   // Fiado (a la cuenta)
@@ -396,8 +394,8 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   facturaIva = true;   // modo "con IVA" en la factura
 
   /** Ítems agrupados por nombre para la factura. */
-  private facturaItems(): { name: string; qty: number; total: number }[] {
-    const map = new Map<string, { name: string; qty: number; total: number }>();
+  private facturaItems(): ReceiptLineItem[] {
+    const map = new Map<string, ReceiptLineItem>();
     for (const round of this.rounds) {
       for (const it of round.items) {
         const g = map.get(it.name) ?? { name: it.name, qty: 0, total: 0 };
@@ -410,48 +408,15 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   printFactura() {
-    this.receipts.print(this.buildFacturaReceipt());
-  }
-
-  private buildFacturaReceipt(): ReceiptDoc {
-    const cfg = this.restaurantConfig.snapshot;
-    const grand = this.grandTotal;
-    const ivaRate = Number(cfg.iva_rate) || 16;
-    const base = this.facturaIva ? grand / (1 + ivaRate / 100) : grand;
-    const ivaAmount = grand - base;
-    const rate = this.currency.rate;
-
-    const b = new ReceiptBuilder(`Factura ${this.tableLabel}`)
-      .text(cfg.name || 'Retro Garage', { align: 'center', bold: true, size: 'large' })
-      .when(cfg.address, x => x.text(cfg.address, { align: 'center', size: 'small' }))
-      .separator()
-      .row('Cliente:', this.session?.customerName || '-', { size: 'small' })
-      .row(this.tableLabel, new Date().toLocaleString('es-VE'), { size: 'small' })
-      .separator();
-
-    for (const i of this.facturaItems()) {
-      b.row(`${i.qty}x ${i.name}`, `$${i.total.toFixed(2)}`);
-    }
-
-    b.separator()
-      .row('Subtotal', `$${this.total.toFixed(2)}`)
-      .when(this.tipAmount > 0, x => x.row('Propina', `$${this.tipAmount.toFixed(2)}`));
-
-    if (this.facturaIva) {
-      b.row('Base imponible', `$${base.toFixed(2)}`)
-       .row(`IVA (${ivaRate}%)`, `$${ivaAmount.toFixed(2)}`);
-    } else {
-      b.row('Sin IVA', '', { size: 'small' });
-    }
-
-    b.row('TOTAL', `$${grand.toFixed(2)}`, { bold: true, size: 'large' })
-      .when(rate > 0, x => x
-        .row('Total Bs', this.currency.formatBs(grand * rate), { bold: true })
-        .row('Tasa', `${this.currency.formatBs(rate)} / $1`, { size: 'small' }))
-      .separator()
-      .text('¡Gracias por su visita!', { align: 'center', size: 'small' });
-
-    return b.build();
+    this.receipts.print(this.templates.tableInvoice({
+      tableLabel: this.tableLabel,
+      customerName: this.session?.customerName,
+      items: this.facturaItems(),
+      subtotal: this.total,
+      tip: this.tipAmount,
+      total: this.grandTotal,
+      withIva: this.facturaIva
+    }));
   }
 
   // ── Cobro (pagos mixtos + propina) ──────────────────────────
@@ -678,39 +643,25 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   printSplit() {
-    this.receipts.print(this.buildSplitReceipts());
+    this.receipts.print(this.templates.splitAccounts({
+      tableLabel: this.tableLabel,
+      accounts: this.accountIndexes.map(i => ({
+        items: this.splitAccountItems(i),
+        total: this.accountTotal(i)
+      }))
+    }));
   }
 
-  private buildSplitReceipts(): ReceiptDoc[] {
-    return this.accountIndexes
-      .filter(i => this.accountUnits(i).length)
-      .map(i => {
-        // Agrupar por nombre
-        const grouped = new Map<string, { qty: number; total: number }>();
-        for (const u of this.accountUnits(i)) {
-          const g = grouped.get(u.name) ?? { qty: 0, total: 0 };
-          g.qty++; g.total += u.price;
-          grouped.set(u.name, g);
-        }
-        const total = this.accountTotal(i);
-
-        const b = new ReceiptBuilder('Cuentas divididas')
-          .text('RETRO GARAGE', { align: 'center', bold: true, size: 'large' })
-          .text(`${this.tableLabel} · Cuenta ${i + 1}`, { align: 'center' })
-          .separator();
-
-        for (const [name, g] of grouped) {
-          b.row(`${g.qty}x ${name}`, `$${g.total.toFixed(2)}`);
-        }
-
-        return b.separator()
-          .row('TOTAL', `$${total.toFixed(2)}`, { bold: true, size: 'large' })
-          .when(this.currency.hasRate(), x =>
-            x.row('En Bs', this.currency.formatBs(this.currency.toBs(total)), { bold: true }))
-          .spacer()
-          .text('¡Gracias!', { align: 'center', size: 'small' })
-          .build();
-      });
+  /** Unidades de una subcuenta agrupadas por producto. */
+  private splitAccountItems(i: number): ReceiptLineItem[] {
+    const grouped = new Map<string, ReceiptLineItem>();
+    for (const u of this.accountUnits(i)) {
+      const g = grouped.get(u.name) ?? { name: u.name, qty: 0, total: 0 };
+      g.qty++;
+      g.total += u.price;
+      grouped.set(u.name, g);
+    }
+    return [...grouped.values()];
   }
 
   async requestBill(sess: TableSession) {
