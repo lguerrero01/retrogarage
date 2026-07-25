@@ -1,142 +1,184 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guía para Claude Code (claude.ai/code) al trabajar en este repositorio.
 
-## Project Overview
+## Qué es esto
 
-This is an Angular 17 restaurant management application with a retro-themed UI. The app provides three main views:
-- **Menu View**: Customer-facing interface for browsing menu items and placing orders
-- **Kitchen View**: Chef interface for managing incoming orders and updating their status
-- **Admin Panel**: Administrative interface for managing menu items and viewing daily summaries
+**Retro Garage** — POS de restaurante en Angular 17 (standalone components) con
+backend **Supabase** y build móvil **Capacitor 8 (Android)**. Nació como app de
+pedidos y hoy es un punto de venta completo: salón/mesas, comandas por estación,
+inventario con recetario, multimoneda Bs/USD, delivery y caja.
 
-## Development Commands
+## Comandos
 
-### Start Development Server
 ```bash
-npm start
-# or
-npm run dev
-# Runs on http://localhost:4200 by default
+npm start                  # ng serve → http://localhost:4200
+npm run build              # build de producción
+npm run watch              # build en watch (development)
+npm test                   # Karma/Jasmine — OJO: no hay ni un solo .spec.ts todavía
+npm run cap:sync           # build de producción + npx cap sync android
+npm run cap:run            # build + npx cap run android
 ```
 
-### Build
-```bash
-npm run build              # Production build
-npm run watch              # Development build with watch mode
-```
+**No hay linter.** `eslint.config.js` es un resto de plantilla de React
+(`react-hooks`, `react-refresh`), eslint no está instalado y no hay target
+`lint` en `angular.json`. No lo invoques; si hace falta linting hay que montarlo
+desde cero con `@angular-eslint`.
 
-### Testing
-```bash
-npm test                   # Run all tests with Karma/Jasmine
-```
+## Arquitectura
 
-### Linting
-```bash
-# This project uses ESLint - configuration in eslint.config.js
-```
+### Bootstrap y routing
 
-## Architecture
+`src/main.ts` arranca con `bootstrapApplication()` + `provideRouter(routes)` +
+`provideAnimations()` + `provideHttpClient()`, y registra `/sw.js`.
 
-### Application Structure
+El routing es **Angular Router estándar** (`src/app/app.routes.ts`), protegido
+por `authGuard` (`src/app/guards/auth.guard.ts`) con `data: { requiredRole }`.
+Los roles admitidos por el guard son `admin | chef | staff | cashier | customer`.
+Todas las rutas se importan de forma **estática** (sin lazy loading), lo que
+infla el bundle inicial por encima del budget de 1 MB.
 
-The app uses **standalone components** (Angular 17's new approach) - no NgModule declarations needed. Bootstrap happens in `src/main.ts` using `bootstrapApplication()`.
+| Ruta | Componente | Rol |
+|---|---|---|
+| `/menu` | MenuView | público |
+| `/orders` | WaiterOrdersView | staff |
+| `/mesas`, `/mesas/cuenta/:id` | TablesMap, SessionDetail | staff |
+| `/cuenta`, `/mis-pedidos` | AccountView, MyOrdersView | customer |
+| `/pagos` | PaymentApprovalView | admin |
+| `/kitchen` | KitchenView | chef |
+| `/inventario` | InventoryView | chef |
+| `/admin` | AdminPanel | admin |
+| `/auditoria` | AuditView | admin |
+| `/caja` | CajaView | cashier |
+| `/despacho` | DespachoView | cashier |
+| `/fiado` | FiadoView | staff |
+| `/cuentas` | CuentasView | admin |
 
-### State Management
+### Backend: Supabase
 
-State is managed through **RxJS BehaviorSubjects** in services, with data persisted to localStorage:
+Cliente único en `src/app/config/supabase.client.ts`. Dos particularidades que
+**no hay que revertir** (ambas resuelven cuelgues reales del login):
 
-- **AppService** (`src/app/services/app.service.ts`): Core application state
-  - Cart management (`cart$`)
-  - Orders list (`orders$`)
-  - Current view routing (`currentView$`)
-  - Menu items CRUD (`menuItems$`)
+- purga de sesiones `sb-*-auth-token` expiradas de localStorage antes de crear
+  el cliente,
+- `auth.lock` reemplazado por un no-op para evitar contención de
+  `navigator.locks` entre pestañas.
 
-- **AuthService** (`src/app/services/auth.service.ts`): Authentication state
-  - Demo users: `admin/admin123` (full access), `chef/chef123` (kitchen only)
-  - Role-based access control for kitchen and admin views
-  - Auth state persisted in localStorage
+Credenciales en `src/environments/environment.ts` (**gitignored**;
+`environment.example.ts` es la plantilla). Solo hay **anon key**, no service_role
+— por eso todo lo privilegiado vive en RPCs `security definer`.
 
-- **WebSocketService** (`src/app/services/websocket.service.ts`): Real-time updates
-  - Currently in **simulation mode** (`isSimulated = true`)
-  - Provides observables for new orders and status updates
-  - Ready to connect to actual WebSocket server at `ws://localhost:8080/ws`
+### Autenticación y roles
 
-- **NotificationService**: Kitchen notification system
-- **BillingService**: Invoice generation and management
+`AuthService` escucha `supabase.auth.onAuthStateChange` y carga el perfil desde
+`profiles` (`role`, `name`). Roles: **`admin | chef | waiter | cashier |
+customer`**.
 
-### Data Flow
+- `ready$` es una promesa que resuelve cuando `INITIAL_SESSION` ya se procesó —
+  el guard **debe** esperarla antes de comprobar autenticación.
+- `hasRole()` es jerárquico: admin cubre chef y waiter. `canAccessCaja()` cubre
+  admin + cashier. `isStaff()` = cualquiera que no sea `customer`.
 
-1. **Order Creation Flow**:
-   - Customer adds items to cart (MenuView → AppService)
-   - Order created with customer info (AppService.createOrder())
-   - Order sent via WebSocket (simulation mode active)
-   - Order appears in Kitchen View automatically
-   - Notifications created for kitchen staff
+### Estado y tiempo real
 
-2. **Order Status Updates**:
-   - Kitchen updates order status (pending → preparing → ready → completed)
-   - Status changes broadcast via WebSocket
-   - Notifications sent for status changes
-   - Changes persisted to localStorage
+Estado en servicios con `BehaviorSubject` (`providedIn: 'root'`), alimentados
+desde Supabase — **no** desde localStorage. localStorage solo guarda residuos de
+UI (p. ej. el contexto de mesa activa en `SessionService`).
 
-### View Routing
+`SupabaseRealtimeService.subscribeToTable(table, onData)` hace el fetch inicial y
+mantiene un caché por tabla aplicando los eventos `postgres_changes`
+(INSERT/UPDATE/DELETE). `connected$` alimenta el indicador de conexión.
 
-The app uses a **custom view system** (not Angular Router) managed by `AppService.currentView$`:
-- Views switch based on BehaviorSubject state
-- Protected views (kitchen/admin) trigger authentication checks
-- Access control integrated with AuthService role checks
+Servicios en `src/app/services/` (26): `app.service` (carrito, pedidos, menú),
+`order-supabase`, `product-supabase`, `table`, `session`, `payment`, `currency`,
+`inventory`, `cash-register`, `credit`, `business-account`, `audit`,
+`restaurant-config`, `customer`, `category`, `notification`, `toast`,
+`confirm-dialog`, `push-subscription`, `billing`, `kitchen-comanda`, `print`,
+`receipt` + renderers.
 
-### Component Architecture
+### Impresión de recibos
 
-All components are standalone and use:
-- **Lucide Angular** for icons
-- **Tailwind CSS** for styling (primary brand color: `#ed450d`)
-- Component-level templates (no separate HTML files for most components)
-- Reactive patterns with RxJS observables
+Capa genérica desacoplada del medio de salida:
+`models/receipt.ts` → `ReceiptService` → implementación de `ReceiptRenderer`.
+Hoy solo existe `HtmlReceiptRenderer` (imprime vía iframe oculto con CSS de
+80 mm).
 
-### Key Components
+⚠️ **`window.print()` NO está implementado en el WebView de Capacitor.** En la
+tablet no aparece ningún diálogo de impresión, por más que funcione en Chrome de
+escritorio. Falta escribir `EscPosReceiptRenderer` (bytes ESC/POS por Bluetooth)
+y registrarlo con `ReceiptService.useRenderer()`. Los plugins
+`capacitor-thermal-printer*` del registry declaran `peerDependencies:
+@capacitor/core ^7` y **no cubren Cap 8** — verificar peer deps antes de
+instalar nada.
 
-- **HeaderComponent**: Navigation between views, displays cart badge, user auth controls
-- **MenuViewComponent**: Customer menu browser with cart, category filters
-- **KitchenViewComponent**: Order management dashboard with status controls
-- **AdminPanelComponent**: Menu CRUD operations, daily summary statistics
-- **LoginComponent**: Modal-based authentication form
+### Base de datos
 
-### Data Models
+Migraciones en `supabase/migrations/`, numeradas por fase del plan POS:
+`01a-e` (mesas, sesiones, modificadores, auditoría) · `02a-e` (recetario,
+costo/rendimiento, compras, merma, packaging) · `03a/b/d` (tasa, pagos, IVA) ·
+`04, 04a-e` (delivery) · `05a-d` (caja, fiado, reportes X/Z, cuentas).
 
-All TypeScript interfaces defined in `src/app/models/types.ts`:
-- `MenuItem`: Menu item structure with optional customization
-- `CartItem`: Extends MenuItem with quantity and ingredient modifications
-- `Order`: Complete order with customer info, items, status, timestamps
-- `User`: Authentication user with role-based permissions
-- `DailySummary`: Analytics data structure
+Tablas: `profiles`, `products`, `orders`, `orders_history`, `restaurant_tables`,
+`table_sessions`, `payments`, `customer_addresses`, `audit_log`,
+`inventory_items`, `inventory_movements`, `purchases`, `cash_registers`,
+`cash_movements`, `credit_customers`, `credit_transactions`,
+`business_accounts`, `account_transactions`, `restaurant_config`.
 
-### Styling
+RPCs (`security definer`): `submit_customer_order`, `submit_payment_proof`,
+`approve_payment`, `reject_payment`, `set_delivery_open`, `void_order`,
+`register_purchase`, `deduct_inventory_on_order` (trigger),
+`open_cash_register`, `close_cash_register`, `cash_register_report`,
+`charge_to_account`, `register_credit_payment`, `account_move`,
+`account_transfer`, `user_role`, `get_my_role`, `is_store_open`.
 
-- **Tailwind CSS** configured in `tailwind.config.js`
-- Global styles in `src/styles.css`
-- Brand color: `#ed450d` (orange-red)
-- Responsive design with mobile-first approach
+⚠️ **El esquema está versionado solo a medias.** `supabase/schema.sql` quedó
+congelado en mayo y las migraciones posteriores solo hacen `ALTER TABLE`:
+el `CREATE TABLE` de `inventory_items`, `inventory_movements` y
+`restaurant_config` **no existe en el repo** (mismo problema que tuvo delivery
+antes del rescate en `04_delivery_schema.sql`). Un `supabase db reset` desde
+cero NO reconstruye la base.
 
-## Important Notes
+**Por qué tanto RPC:** las RLS son restrictivas y a propósito. Ejemplos que hay
+que respetar: `inventory_movements` solo acepta INSERT de admin/chef (por eso el
+descuento de stock es un trigger server-side); `payments` no es legible por el
+rol `cashier` (por eso el reporte X/Z es un RPC). Si una operación falla por
+permisos, la solución es un RPC `security definer`, no aflojar la policy.
 
-### WebSocket Integration
+**Aplicar migraciones:** el login web de Supabase tiene hCaptcha que bloquea la
+automatización. Se aplican por el SQL Editor del dashboard con una sesión ya
+abierta: `monaco.editor.getModels()[0].setValue(sql)` + focus + `Ctrl+Enter`.
+El fetch directo a `pg-meta/query` desde el contexto de página **falla**
+("Cannot call proxy query without connection string"); solo funciona ejecutando
+desde el editor.
 
-To switch from simulation to real WebSocket:
-1. Set `isSimulated = false` in WebSocketService constructor
-2. Update WebSocket URL if different from `ws://localhost:8080/ws`
-3. Backend must handle message types: `new-order`, `order-status-update`
+### Estilos
 
-### Data Persistence
+Tailwind (`tailwind.config.js`) + `src/styles.css`. Color de marca `#ed450d`.
+Iconos con `lucide-angular`. Componentes con template inline en su mayoría.
+Navegación móvil con `bottom-nav` + hoja "Más".
 
-All data stored in localStorage with keys:
-- `restaurant-cart`: Shopping cart state
-- `restaurant-orders`: All orders
-- `restaurant-menu-items`: Menu items (defaults from `menu-items.ts`)
-- `auth-state`: Authentication state
-- `current-view`: Last active view
+## Estado del proyecto
 
-### Demo Credentials
+Rama de trabajo **`feat/pos-fase1-mesas`** (34 commits sobre `master`, ya
+pusheada, sin mergear). Los 5 módulos del plan POS están implementados y
+verificados en vivo.
 
-- Admin: `admin` / `admin123` (access to all views)
-- Chef: `chef` / `chef123` (kitchen view only)
+Deuda conocida, por si toca abordarla:
+
+- **cero tests** (0 `.spec.ts`), sin CI (`.github/` no existe), sin README,
+- linter inexistente (ver arriba),
+- bundle inicial 1.09 MB (budget 1 MB), todas las rutas eager,
+- `session-detail.component.ts` ~770 líneas, `admin-panel` ~570,
+- ~48 `: any` y ~30 `console.*` que llegan a producción,
+- `schema.sql` desactualizado (ver arriba),
+- `EscPosReceiptRenderer` pendiente (ver arriba).
+
+## Notas de verificación con Playwright
+
+- Los `<select>` de Angular **no** reaccionan a eventos sintéticos
+  (setter + dispatch); usar `mcp__playwright__browser_select_option`.
+- La sesión de Supabase caduca al cambiar de día: re-loguear.
+- Snapshots y volcados van a `.playwright-mcp/` (gitignored). No dejar `.md`
+  sueltos en la raíz.
+- Cuentas de prueba: `admin@` / `chef@` / `waiter@retrogarage.com`, clave
+  `retrogarage`.
