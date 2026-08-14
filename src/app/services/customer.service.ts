@@ -90,4 +90,27 @@ export class CustomerService {
   private async clearDefault(uid: string): Promise<void> {
     await supabase.from('customer_addresses').update({ is_default: false }).eq('user_id', uid);
   }
+
+  /**
+   * Borra la cuenta del propio usuario (requisito de Google Play).
+   * Los comprobantes se quitan antes por la API de storage: borrar la fila de
+   * storage.objects desde el RPC deja el archivo huérfano en el bucket.
+   * El RPC `delete_my_account` anonimiza los pedidos y elimina la cuenta.
+   */
+  async deleteMyAccount(): Promise<void> {
+    const uid = this.auth.getCurrentUser()?.id;
+    if (!uid) throw new Error('AUTH_REQUIRED');
+
+    const { data: files } = await supabase.storage.from('payment-proofs').list(uid);
+    if (files?.length) {
+      await supabase.storage
+        .from('payment-proofs')
+        .remove(files.map(f => `${uid}/${f.name}`));
+    }
+
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) throw error;
+
+    this.addressesSubject.next([]);
+  }
 }

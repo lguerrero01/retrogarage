@@ -103,6 +103,21 @@ import { Router } from '@angular/router';
       class="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 py-3 rounded-xl font-semibold press-effect transition-colors animate-fadeInUp stagger-3">
       <lucide-icon [img]="LogOut" class="h-4 w-4"></lucide-icon> Cerrar sesión
     </button>
+
+    <!-- Zona de riesgo -->
+    <div class="bg-white rounded-2xl shadow-lg p-5 border border-red-100 animate-fadeInUp stagger-3">
+      <p class="text-xs font-bold text-red-400 uppercase tracking-wide mb-2">Eliminar cuenta</p>
+      <p class="text-sm text-gray-600 mb-4">
+        Se borran tu acceso, tu nombre, tu teléfono, tus direcciones y tus comprobantes de pago.
+        Tus pedidos se conservan sin tus datos personales durante 5 años por obligaciones
+        fiscales. Esta acción no se puede deshacer.
+      </p>
+      <button (click)="deleteAccount()" [disabled]="deleting"
+        class="w-full flex items-center justify-center gap-2 border border-red-300 text-red-600 hover:bg-red-50 py-3 rounded-xl font-semibold press-effect transition-colors disabled:opacity-50">
+        <lucide-icon [img]="Trash2" class="h-4 w-4"></lucide-icon>
+        {{ deleting ? 'Eliminando…' : 'Eliminar mi cuenta' }}
+      </button>
+    </div>
   </div>
   `
 })
@@ -112,6 +127,7 @@ export class AccountViewComponent implements OnInit, OnDestroy {
   name = '';
   email = '';
   savingName = false;
+  deleting = false;
   addresses: CustomerAddress[] = [];
   editing = false;
   editId: string | null = null;
@@ -216,5 +232,28 @@ export class AccountViewComponent implements OnInit, OnDestroy {
   logout(): void {
     this.auth.logout();
     this.router.navigate(['/menu']);
+  }
+
+  async deleteAccount(): Promise<void> {
+    const ok = await this.confirm.confirm({
+      title: 'Eliminar mi cuenta',
+      message: 'Se borrarán tu acceso y tus datos personales de forma permanente. ¿Continuar?',
+      confirmText: 'Eliminar cuenta', cancelText: 'Cancelar', danger: true
+    });
+    if (!ok) return;
+
+    this.deleting = true;
+    try {
+      await this.customerSvc.deleteMyAccount();
+      // La cuenta ya no existe: la sesión que queda en el dispositivo es un token
+      // huérfano, así que se cierra antes de salir.
+      await this.auth.logout();
+      this.toast.success('Cuenta eliminada');
+      this.router.navigate(['/menu']);
+    } catch {
+      this.toast.error('No se pudo eliminar la cuenta');
+    } finally {
+      this.deleting = false;
+    }
   }
 }
