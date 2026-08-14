@@ -6,6 +6,19 @@ import { environment } from '../../environments/environment';
 
 const VAPID_PUBLIC_KEY = 'BGs7-MqCP7QfhnolxteCyb9qNSTtQ9PUeBNyf9NixGL_nRX1DanWENsdOP4wxG2_oXzMVrIHcPE2rPg3s9j-L2Y';
 
+/**
+ * El push nativo (FCM) exige `android/app/google-services.json`, que hoy NO existe
+ * en el proyecto. `PushNotifications.register()` llama a
+ * `FirebaseMessaging.getInstance()` sin protección: sin config, Android lanza
+ * `IllegalStateException: Default FirebaseApp is not initialized` y el Bridge de
+ * Capacitor la re-lanza como `RuntimeException` en el hilo principal → la app se
+ * cierra sola al abrir (el try/catch de TypeScript no puede atrapar eso).
+ *
+ * Poner en `true` SOLO después de crear el proyecto en Firebase y copiar
+ * `google-services.json` a `android/app/`.
+ */
+const NATIVE_PUSH_ENABLED = false;
+
 @Injectable({ providedIn: 'root' })
 export class PushSubscriptionService {
   private swReg: ServiceWorkerRegistration | null = null;
@@ -49,6 +62,11 @@ export class PushSubscriptionService {
   // ── Nativo (Capacitor / Android / iOS) ──────────────────────
 
   private async subscribeNative(userId: string): Promise<void> {
+    if (!NATIVE_PUSH_ENABLED) {
+      console.info('[Push] Push nativo desactivado: falta google-services.json');
+      return;
+    }
+
     let status = await PushNotifications.checkPermissions();
 
     if (status.receive === 'prompt') {

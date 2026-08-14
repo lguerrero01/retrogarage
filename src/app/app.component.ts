@@ -34,7 +34,8 @@ export class AppComponent implements OnInit {
     // Suscribir al chef/admin para push notifications al loguearse
     this.authService.authState$.subscribe(state => {
       if (state.isAuthenticated && state.user && this.authService.hasRole('chef')) {
-        this.pushService.subscribeUser(state.user.id);
+        this.pushService.subscribeUser(state.user.id)
+          .catch(err => console.warn('[Push] subscribeUser failed:', err));
       }
     });
   }
