@@ -119,20 +119,25 @@ export class AuthModalComponent {
   async submit(): Promise<void> {
     this.error = '';
     this.info = '';
-    if (!this.email.trim() || !this.password) {
+    // Los espacios pegados o autocompletados hacían fallar el login.
+    this.email = this.email.trim();
+    this.password = this.password.trim();
+    this.name = this.name.trim();
+    this.phone = this.phone.trim();
+    if (!this.email || !this.password) {
       this.error = 'Completa correo y contraseña';
       return;
     }
     this.loading = true;
     try {
       if (this.tab === 'login') {
-        const ok = await this.auth.login(this.email.trim(), this.password);
+        const ok = await this.auth.login(this.email, this.password);
         if (!ok) { this.error = 'Credenciales inválidas'; return; }
         this.toast.success('Sesión iniciada');
         this.auth.closeLoginModal();
       } else {
-        if (!this.name.trim()) { this.error = 'Ingresa tu nombre'; return; }
-        const res = await this.auth.signUp(this.email.trim(), this.password, this.name.trim(), this.phone.trim());
+        if (!this.name) { this.error = 'Ingresa tu nombre'; return; }
+        const res = await this.auth.signUp(this.email, this.password, this.name, this.phone);
         if (!res.ok) { this.error = res.error ?? 'No se pudo crear la cuenta'; return; }
         if (res.needsConfirmation) {
           this.info = 'Cuenta creada. Revisa tu correo para confirmarla y luego ingresa.';
