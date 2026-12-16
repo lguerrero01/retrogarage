@@ -16,6 +16,7 @@ export interface TableInvoiceInput {
   customerName?: string;
   items: ReceiptLineItem[];
   subtotal: number;
+  discount?: number;
   tip?: number;
   total: number;
   /** Desglosar base imponible + IVA con la tasa de `restaurant_config`. */
@@ -112,6 +113,7 @@ export class ReceiptTemplatesService {
   tableInvoice(input: TableInvoiceInput): Receipt {
     const ivaRate = Number(this.config.snapshot.iva_rate) || 16;
     const tip = input.tip ?? 0;
+    const discount = input.discount ?? 0;
     const base = input.withIva ? input.total / (1 + ivaRate / 100) : input.total;
     const iva = input.total - base;
 
@@ -124,6 +126,7 @@ export class ReceiptTemplatesService {
     this.lines(b, input.items)
       .separator()
       .row('Subtotal', `$${input.subtotal.toFixed(2)}`)
+      .when(discount > 0, x => x.row('Descuento', `-$${discount.toFixed(2)}`))
       .when(tip > 0, x => x.row('Propina', `$${tip.toFixed(2)}`));
 
     if (input.withIva) {

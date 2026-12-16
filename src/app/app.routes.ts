@@ -105,6 +105,24 @@ export const routes: Routes = [
     data: { requiredRole: 'staff' }
   },
   {
+    path: 'reportes',
+    loadComponent: () => import('./components/reportes/reportes-view.component').then(m => m.ReportesViewComponent),
+    canActivate: [authGuard],
+    data: { requiredRole: 'admin' }
+  },
+  {
+    path: 'ayuda',
+    loadComponent: () => import('./components/ayuda/ayuda-view.component').then(m => m.AyudaViewComponent),
+    canActivate: [authGuard],
+    data: { requiredRole: 'staff' }
+  },
+  {
+    path: 'equipo',
+    loadComponent: () => import('./components/equipo/equipo-view.component').then(m => m.EquipoViewComponent),
+    canActivate: [authGuard],
+    data: { requiredRole: 'admin' }
+  },
+  {
     path: 'cuentas',
     component: CuentasViewComponent,
     canActivate: [authGuard],

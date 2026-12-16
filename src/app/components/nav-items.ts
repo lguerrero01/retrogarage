@@ -1,11 +1,11 @@
 import {
   UtensilsCrossed, ShoppingCart, ChefHat, Settings, ClipboardList, Boxes, User,
-  LayoutGrid, Wallet, Bike, Receipt, CreditCard, Landmark, ScrollText
+  LayoutGrid, Wallet, Bike, Receipt, CreditCard, Landmark, ScrollText, BarChart3, Users, LifeBuoy
 } from 'lucide-angular';
 import { IsActiveMatchOptions } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-export type NavGroupId = 'sala' | 'cocina' | 'caja' | 'admin' | 'cliente';
+export type NavGroupId = 'sala' | 'cocina' | 'caja' | 'admin' | 'cliente' | 'ayuda';
 
 export interface NavItem {
   id: string;
@@ -20,7 +20,7 @@ export interface NavItem {
 export interface NavGroup { id: NavGroupId; label: string; items: NavItem[]; }
 
 const GROUP_LABELS: Record<NavGroupId, string> = {
-  sala: 'Salón', cocina: 'Cocina', caja: 'Caja', admin: 'Administración', cliente: 'Mi cuenta'
+  sala: 'Salón', cocina: 'Cocina', caja: 'Caja', admin: 'Administración', cliente: 'Mi cuenta', ayuda: 'Ayuda'
 };
 
 /** Agrupa los items por sección, en el orden en que aparece cada sección. */
@@ -55,11 +55,14 @@ export function navItemsFor(auth: AuthService): NavItem[] {
   if (kitchen) c.push({ id: 'inventario', label: 'Inventario', icon: Boxes, color: 'var(--brand-indigo)', route: '/inventario', group: 'cocina' });
   if (caja) c.push({ id: 'caja', label: 'Caja', icon: Wallet, color: 'var(--brand-indigo)', route: '/caja', group: 'caja' });
   if (caja) c.push({ id: 'despacho', label: 'Despacho', icon: Bike, color: 'var(--brand-orange)', route: '/despacho', group: 'caja' });
+  if (admin) c.push({ id: 'reportes', label: 'Reportes', icon: BarChart3, color: 'var(--brand-orange)', route: '/reportes', group: 'admin' });
   if (admin) c.push({ id: 'pagos', label: 'Pagos', icon: Receipt, color: 'var(--brand-indigo)', route: '/pagos', group: 'admin' });
   if (caja) c.push({ id: 'fiado', label: 'Fiado', icon: CreditCard, color: 'var(--brand-purple)', route: '/fiado', group: 'caja' });
   if (admin) c.push({ id: 'cuentas', label: 'Cuentas', icon: Landmark, color: 'var(--brand-indigo)', route: '/cuentas', group: 'admin' });
+  if (admin) c.push({ id: 'equipo', label: 'Equipo', icon: Users, color: 'var(--brand-indigo)', route: '/equipo', group: 'admin' });
   if (admin) c.push({ id: 'auditoria', label: 'Auditoría', icon: ScrollText, color: 'var(--brand-purple)', route: '/auditoria', group: 'admin' });
   if (admin) c.push({ id: 'admin', label: 'Admin', icon: Settings, color: 'var(--brand-gold)', route: '/admin', group: 'admin' });
+  if (staff) c.push({ id: 'ayuda', label: 'Ayuda', icon: LifeBuoy, color: 'var(--brand-indigo)', route: '/ayuda', group: 'ayuda' });
   if (customer) c.push({ id: 'misped', label: 'Pedidos', icon: ClipboardList, color: 'var(--brand-orange)', route: '/mis-pedidos', group: 'cliente' });
   if (customer) c.push({ id: 'cuenta', label: 'Cuenta', icon: User, color: 'var(--brand-indigo)', route: '/cuenta', group: 'cliente' });
   return c;

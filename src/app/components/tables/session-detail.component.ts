@@ -195,6 +195,27 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
           </button>
         </div>
 
+        <!-- Descuento -->
+        <p class="text-xs font-bold text-gray-500 uppercase mb-1.5">Descuento</p>
+        <div class="flex gap-2 mb-2">
+          <div class="flex rounded-xl bg-gray-100 p-0.5 flex-shrink-0">
+            <button *ngFor="let m of discountModes" (click)="discountMode = m"
+                    class="px-3 py-1.5 rounded-lg text-sm font-bold"
+                    [ngClass]="discountMode === m ? 'bg-white text-brand-indigo shadow-sm' : 'text-gray-500'">{{ m }}</button>
+          </div>
+          <input type="number" min="0" [max]="discountMode === '%' ? 100 : total" step="0.5" [(ngModel)]="discountValue"
+                 [placeholder]="discountMode === '%' ? '0 %' : '$ 0.00'"
+                 class="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none font-semibold">
+        </div>
+        <div *ngIf="discountAmount > 0" class="mb-3">
+          <div class="flex flex-wrap gap-1.5 mb-1.5">
+            <button *ngFor="let r of discountReasons" (click)="discountReason = r" class="chip chip-sm" [class.chip-on]="discountReason === r">{{ r }}</button>
+          </div>
+          <input [(ngModel)]="discountReason" placeholder="Motivo del descuento (obligatorio)" maxlength="120"
+                 class="w-full px-3 py-2 rounded-xl border-2 outline-none text-sm"
+                 [ngClass]="discountReason.trim() ? 'border-gray-100 focus:border-brand-indigo' : 'border-amber-300'">
+        </div>
+
         <!-- Propina -->
         <p class="text-xs font-bold text-gray-500 uppercase mb-1.5">Propina</p>
         <div class="flex gap-2 mb-3">
@@ -214,6 +235,7 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
         <!-- Totales -->
         <div class="bg-gray-50 rounded-2xl p-4 mb-4 space-y-1">
           <div class="flex justify-between text-sm text-gray-600"><span>Subtotal</span><span>\${{ total.toFixed(2) }}</span></div>
+          <div *ngIf="discountAmount > 0" class="flex justify-between text-sm text-emerald-600"><span>Descuento</span><span>-\${{ discountAmount.toFixed(2) }}</span></div>
           <div class="flex justify-between text-sm text-gray-600"><span>Propina</span><span>\${{ tipAmount.toFixed(2) }}</span></div>
           <div class="flex justify-between text-lg font-black text-gray-900 pt-1 border-t border-gray-200">
             <span>Total</span><span>\${{ grandTotal.toFixed(2) }}</span>
@@ -389,15 +411,17 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
 
   async payToAccount(sess: TableSession) {
     if (!this.selectedCreditId) { this.toast.warning('Elige un cliente de crédito'); return; }
+    if (this.discountReasonMissing()) return;
     this.working = true;
     try {
-      await this.credit.charge(this.selectedCreditId, this.grandTotal, `${this.tableLabel} · fiado`, sess.id);
+      const a = this.amounts();
       const rate = this.currency.rate;
+      await this.credit.charge(this.selectedCreditId, a.total, `${this.tableLabel} · fiado`, sess.id);
       await this.payments.record({
         sessionId: sess.id, tableLabel: this.tableLabel, waiterName: '',
-        subtotal: this.total, tip: +this.tipAmount.toFixed(2), total: +this.grandTotal.toFixed(2),
+        ...a,
         exchangeRate: rate,
-        methods: [{ method: 'credit', amountUsd: +this.grandTotal.toFixed(2), amountBs: +(this.grandTotal * rate).toFixed(2) }]
+        methods: [{ method: 'credit', amountUsd: a.total, amountBs: +(a.total * rate).toFixed(2) }]
       });
       await this.sessionService.closeSession(sess);
       this.showCobro = false;
@@ -432,6 +456,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
       customerName: this.session?.customerName,
       items: this.facturaItems(),
       subtotal: this.total,
+      discount: this.discountAmount,
       tip: this.tipAmount,
       total: this.grandTotal,
       withIva: this.facturaIva
@@ -442,6 +467,11 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   showCobro = false;
   tipMode: number | 'custom' = 0;      // 0 | 10 | 15 | 'custom'
   tipCustom = 0;
+  readonly discountModes = ['%', '$'] as const;
+  readonly discountReasons = ['Cortesía', 'Cliente frecuente', 'Error en pedido', 'Empleado'];
+  discountMode: '%' | '$' = '%';
+  discountValue = 0;
+  discountReason = '';
   payInput: Record<PaymentMethod, number> = { cash_usd: 0, cash_bs: 0, pago_movil: 0, card: 0, credit: 0 };
 
   readonly methodDefs: { key: PaymentMethod; label: string; cur: 'usd' | 'bs' }[] = [
@@ -454,19 +484,51 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   openCobro() {
     this.tipMode = 0;
     this.tipCustom = 0;
+    this.discountMode = '%';
+    this.discountValue = 0;
+    this.discountReason = '';
     this.payInput = { cash_usd: 0, cash_bs: 0, pago_movil: 0, card: 0, credit: 0 };
     this.selectedCreditId = '';
     this.showCobro = true;
     this.loadCredit();
   }
 
+  /** Descuento en USD, acotado entre 0 y el subtotal. */
+  get discountAmount(): number {
+    const v = Math.max(0, Number(this.discountValue) || 0);
+    const usd = this.discountMode === '%' ? this.total * Math.min(v, 100) / 100 : v;
+    return Math.min(+usd.toFixed(2), this.total);
+  }
+
+  get missingDiscountReason(): boolean {
+    return this.discountAmount > 0 && !this.discountReason.trim();
+  }
+
+  /** true (y avisa) si hay descuento sin motivo: la base de datos lo rechazaría igual. */
+  private discountReasonMissing(): boolean {
+    if (this.missingDiscountReason) this.toast.warning('Indica el motivo del descuento');
+    return this.missingDiscountReason;
+  }
+
+  /** La propina en % se calcula sobre lo que efectivamente se cobra (con descuento). */
   get tipAmount(): number {
     if (this.tipMode === 'custom') return Math.max(0, Number(this.tipCustom) || 0);
-    return this.total * (this.tipMode / 100);
+    return (this.total - this.discountAmount) * (this.tipMode / 100);
   }
 
   get grandTotal(): number {
-    return this.total + this.tipAmount;
+    return this.total - this.discountAmount + this.tipAmount;
+  }
+
+  /** Montos del cobro tal como se guardan en payments. */
+  private amounts() {
+    return {
+      subtotal: this.total,
+      discount: this.discountAmount,
+      discountReason: this.discountAmount > 0 ? this.discountReason.trim() : '',
+      tip: +this.tipAmount.toFixed(2),
+      total: +this.grandTotal.toFixed(2),
+    };
   }
 
   methodUsd(key: PaymentMethod): number {
@@ -489,7 +551,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   get canSettle(): boolean {
-    return this.paidUsd >= this.grandTotal - 0.005 && this.grandTotal > 0;
+    return this.paidUsd >= this.grandTotal - 0.005 && (this.grandTotal > 0 || this.discountAmount > 0) && !this.missingDiscountReason;
   }
 
   /** Rellena un método con lo que falta por pagar (en su moneda). */
@@ -500,6 +562,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   async settle(sess: TableSession) {
+    if (this.discountReasonMissing()) return;
     if (!this.canSettle) { this.toast.warning('El monto pagado no cubre el total'); return; }
     this.working = true;
     try {
@@ -514,9 +577,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
         sessionId: sess.id,
         tableLabel: this.tableLabel,
         waiterName: '',
-        subtotal: this.total,
-        tip: +this.tipAmount.toFixed(2),
-        total: +this.grandTotal.toFixed(2),
+        ...this.amounts(),
         exchangeRate: this.currency.rate,
         methods
       });

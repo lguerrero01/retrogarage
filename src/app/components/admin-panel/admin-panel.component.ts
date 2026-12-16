@@ -14,7 +14,7 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
 import { LandingConfigComponent } from '../landing-config/landing-config.component';
 import { supabase } from '../../config/supabase.client';
-import { MenuItem, ModifierGroup, ModifierOption, RecipeIngredient, InventoryItem } from '../../models/types';
+import { MenuItem, ModifierGroup, ModifierOption, RecipeIngredient, InventoryItem, recipeCost } from '../../models/types';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -408,18 +408,9 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
     if (it) { ing.itemName = it.name; ing.unit = it.unit; }
   }
 
-  /** Costo real por unidad de un insumo (ajustado por rendimiento). */
-  private realCostOf(itemId: string): number {
-    const it = this.inventoryItems.find(x => x.id === itemId);
-    if (!it) return 0;
-    const y = Number(it.yieldFactor) || 100;
-    return y > 0 ? (Number(it.cost) || 0) / (y / 100) : 0;
-  }
-
   /** Costo estimado del producto según su receta. */
   get productCost(): number {
-    return (this.formData.recipe ?? []).reduce((sum, r) =>
-      sum + (Number(r.qty) || 0) * this.realCostOf(r.itemId), 0);
+    return recipeCost(this.formData.recipe, new Map(this.inventoryItems.map(i => [i.id, i])));
   }
 
   get productMargin(): number {

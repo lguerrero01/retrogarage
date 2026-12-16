@@ -6,7 +6,7 @@ import { CashRegisterService } from '../../services/cash-register.service';
 import { CurrencyService } from '../../services/currency.service';
 import { ToastService } from '../../services/toast.service';
 import { AuthService } from '../../services/auth.service';
-import { CashRegister, CashMovement, CashReport } from '../../models/types';
+import { CashRegister, CashMovement, CashReport, PAYMENT_METHOD_LABELS, PaymentMethod } from '../../models/types';
 
 @Component({
   selector: 'app-caja-view',
@@ -261,10 +261,7 @@ export class CajaViewComponent implements OnInit {
   absNum(n: number): number { return Math.abs(n); }
 
   methodLabel(m: string): string {
-    const map: Record<string, string> = {
-      cash_usd: 'Efectivo $', cash_bs: 'Efectivo Bs', pago_movil: 'Pago Móvil', card: 'Tarjeta', credit: 'Fiado'
-    };
-    return map[m] ?? m;
+    return PAYMENT_METHOD_LABELS[m as PaymentMethod] ?? m;
   }
 
   async openReport(id: string, kind: 'X' | 'Z'): Promise<void> {

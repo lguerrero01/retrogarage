@@ -155,10 +155,16 @@ export interface Invoice {
   };
 }
 
+export type UserRole = 'admin' | 'chef' | 'waiter' | 'customer' | 'cashier';
+
+export const ROLE_LABELS: Record<UserRole, string> = {
+  admin: 'Admin', chef: 'Cocina', waiter: 'Mesero', cashier: 'Cajero', customer: 'Cliente'
+};
+
 export interface User {
   id: string;
   email: string;
-  role: 'admin' | 'chef' | 'waiter' | 'customer' | 'cashier';
+  role: UserRole;
   name: string;
 }
 
@@ -279,6 +285,18 @@ export interface RestaurantTable {
 // ── Cobros / pagos mixtos (Fase 3b) ─────────────────────────
 export type PaymentMethod = 'cash_bs' | 'cash_usd' | 'pago_movil' | 'card' | 'credit';
 
+export const ORDER_TYPE_LABELS: Record<OrderType, string> = {
+  'dine-in-staff': 'Mesa (mesero)', 'dine-in-customer': 'Cliente en el local', 'delivery': 'A domicilio'
+};
+
+export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  void_order: 'Ronda anulada', discount: 'Descuento', role_change: 'Cambio de rol'
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash_usd: 'Efectivo $', cash_bs: 'Efectivo Bs', pago_movil: 'Pago Móvil', card: 'Tarjeta', credit: 'Fiado'
+};
+
 export interface PaymentEntry {
   method: PaymentMethod;
   amountUsd: number;
@@ -291,8 +309,10 @@ export interface Payment {
   tableLabel: string;
   waiterName: string;
   subtotal: number;   // USD
+  discount?: number;  // USD
+  discountReason?: string;
   tip: number;        // USD
-  total: number;      // USD
+  total: number;      // USD = subtotal - discount + tip
   exchangeRate: number;
   methods: PaymentEntry[];
   createdAt?: string;
@@ -335,4 +355,17 @@ export interface InventoryMovement {
   responsible?: string;
   createdBy?: string | null;
   createdAt: string;
+}
+/** Costo real por unidad de un insumo, con la merma (yieldFactor = % aprovechable). */
+export function realUnitCost(i: Pick<InventoryItem, 'cost' | 'yieldFactor'>): number {
+  const y = Number(i.yieldFactor) || 100;
+  return y > 0 ? (Number(i.cost) || 0) / (y / 100) : 0;
+}
+
+/** Costo de una unidad del producto según su receta. Mismo cálculo que el descuento de stock en SQL. */
+export function recipeCost(recipe: RecipeIngredient[] | null | undefined, itemsById: Map<string, Pick<InventoryItem, 'cost' | 'yieldFactor'>>): number {
+  return (recipe ?? []).reduce((sum, r) => {
+    const it = itemsById.get(r.itemId);
+    return it ? sum + (Number(r.qty) || 0) * realUnitCost(it) : sum;
+  }, 0);
 }

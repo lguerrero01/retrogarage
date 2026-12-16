@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X, Save } from 'lucide-angular';
-import { InventoryItem } from '../../models/types';
+import { InventoryItem, realUnitCost } from '../../models/types';
 
 @Component({
   selector: 'app-inventory-item-form',
@@ -112,10 +112,7 @@ export class InventoryItemFormComponent implements OnInit {
     quantity: 0, minQuantity: 0, notes: '', cost: 0, yieldFactor: 100
   };
 
-  get realCost(): number {
-    const y = Number(this.model.yieldFactor) || 100;
-    return y > 0 ? (Number(this.model.cost) || 0) / (y / 100) : 0;
-  }
+  get realCost(): number { return realUnitCost(this.model); }
 
   ngOnInit(): void {
     if (this.item) {

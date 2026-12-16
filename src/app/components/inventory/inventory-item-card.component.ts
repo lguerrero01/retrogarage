@@ -1,7 +1,7 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule, Plus, Minus, Edit, Trash2, History, AlertTriangle, ShoppingCart } from 'lucide-angular';
-import { InventoryItem } from '../../models/types';
+import { InventoryItem, realUnitCost } from '../../models/types';
 
 @Component({
   selector: 'app-inventory-item-card',
@@ -93,10 +93,7 @@ export class InventoryItemCardComponent {
   AlertTriangle = AlertTriangle;
   ShoppingCart = ShoppingCart;
 
-  get realCost(): number {
-    const y = Number(this.item.yieldFactor) || 100;
-    return y > 0 ? (Number(this.item.cost) || 0) / (y / 100) : 0;
-  }
+  get realCost(): number { return realUnitCost(this.item); }
 
   get isOut(): boolean {
     return this.item.quantity <= 0;

@@ -35,8 +35,8 @@ desde cero con `@angular-eslint`.
 El routing es **Angular Router estándar** (`src/app/app.routes.ts`), protegido
 por `authGuard` (`src/app/guards/auth.guard.ts`) con `data: { requiredRole }`.
 Los roles admitidos por el guard son `admin | chef | staff | cashier | customer`.
-Todas las rutas se importan de forma **estática** (sin lazy loading), lo que
-infla el bundle inicial por encima del budget de 1 MB.
+Casi todas las rutas se importan de forma **estática**, lo que infla el bundle
+inicial por encima del budget de 1 MB. Las vistas nuevas van con `loadComponent`.
 
 | Ruta | Componente | Rol |
 |---|---|---|
@@ -53,6 +53,9 @@ infla el bundle inicial por encima del budget de 1 MB.
 | `/despacho` | DespachoView | cashier |
 | `/fiado` | FiadoView | staff |
 | `/cuentas` | CuentasView | admin |
+| `/reportes` | ReportesView (lazy) | admin |
+| `/equipo` | EquipoView (lazy) | admin |
+| `/ayuda` | AyudaView (lazy) | staff |
 
 ### Backend: Supabase
 
@@ -135,7 +138,9 @@ instalar nada.
 Migraciones en `supabase/migrations/`, numeradas por fase del plan POS:
 `01a-e` (mesas, sesiones, modificadores, auditoría) · `02a-e` (recetario,
 costo/rendimiento, compras, merma, packaging) · `03a/b/d` (tasa, pagos, IVA) ·
-`04, 04a-e` (delivery) · `05a-d` (caja, fiado, reportes X/Z, cuentas).
+`04, 04a-e` (delivery) · `05a-d` (caja, fiado, reportes X/Z, cuentas) ·
+`07a` (roles vía `admin_list_users`/`admin_set_role` + trigger de auditoría) ·
+`07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes).
 
 Tablas: `profiles`, `products`, `orders`, `orders_history`, `restaurant_tables`,
 `table_sessions`, `payments`, `customer_addresses`, `audit_log`,
@@ -183,7 +188,12 @@ agrupada y plegable (`side-nav`). Ambas salen de `components/nav-items.ts`
 Transiciones entre rutas con `withViewTransitions` (CSS en `styles.css`).
 Deploy web: `npm run deploy:pages` (GitHub Pages, `/retrogarage/`).
 Vistas nuevas: contenedor `.page` y listas `.card-grid` (`styles.css`) para
-que escalen a escritorio. Lo que se pegue bajo el header usa `var(--header-h)`.
+que escalen a escritorio; `.panel`/`.panel-title` y `.chip`/`.chip-on` para
+paneles y filtros. Fechas de día en hora local con `utils/date.ts` (no
+`toISOString().slice`). Etiquetas (roles, métodos de pago, tipos de pedido,
+acciones de auditoría) y costo de receta (`recipeCost`) viven en `models/types.ts`.
+La guía de uso (`/ayuda`) sale de `components/ayuda/ayuda-content.ts`: si cambia
+un flujo, actualizarla. Lo que se pegue bajo el header usa `var(--header-h)`.
 
 ## Estado del proyecto
 

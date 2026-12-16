@@ -1,0 +1,163 @@
+import { UserRole } from '../../models/types';
+
+export interface HelpTopic {
+  id: string;
+  title: string;
+  route?: string;           // botón "Ir a …"
+  roles: UserRole[];        // quién la usa
+  summary: string;
+  steps: string[];
+  tips?: string[];
+}
+
+export interface HelpGroup { id: string; label: string; topics: HelpTopic[]; }
+
+/** Rutina sugerida de un día de trabajo, en orden. */
+export const DAILY_ROUTINE: { when: string; items: string[] }[] = [
+  { when: 'Al abrir', items: [
+    'Admin: actualiza la tasa del día (Bs por $) en Admin.',
+    'Cajero: abre la caja con el efectivo base.',
+    'Cajero: abre el canal de delivery en Despacho si vas a recibir pedidos a domicilio.',
+  ] },
+  { when: 'Durante el servicio', items: [
+    'Meseros: abren mesas y cargan los pedidos desde Mesas; llegan solos a Cocina.',
+    'Cocina: mueve cada pedido de Pendiente a Preparando y a Listo.',
+    'Admin: aprueba los pagos móviles de clientes en Pagos.',
+  ] },
+  { when: 'Al cerrar', items: [
+    'Cobra y cierra todas las mesas.',
+    'Cajero: haz el cierre Z (cuadre ciego) en Caja.',
+    'Admin: revisa Reportes y Auditoría del día.',
+  ] },
+];
+
+export const HELP_GROUPS: HelpGroup[] = [
+  { id: 'salon', label: 'Salón', topics: [
+    { id: 'menu', title: 'Menú y pedidos de clientes', route: '/menu', roles: ['admin', 'waiter', 'customer'],
+      summary: 'La carta digital. Los clientes piden desde su teléfono, en el local o a domicilio, y el personal la usa para tomar pedidos.',
+      steps: [
+        'Filtra por categoría arriba y toca "Agregar al pedido".',
+        '"Personalizar" permite quitar o sumar ingredientes y elegir opciones (tamaño, extras…).',
+        'El carrito queda a la derecha (en el teléfono, en el botón Carrito de abajo).',
+        'Los clientes pagan a domicilio con Pago Móvil y suben el comprobante; el admin lo aprueba en Pagos.',
+      ],
+      tips: ['Si el local está cerrado, el menú lo muestra y no acepta pedidos de clientes.'] },
+    { id: 'mesas', title: 'Mapa de mesas', route: '/mesas', roles: ['admin', 'waiter'],
+      summary: 'Todas las mesas con su estado en tiempo real: libre (verde), ocupada (rojo), pidió la cuenta (amarillo) y por limpiar (gris).',
+      steps: [
+        'Toca una mesa libre para abrir su cuenta (nombre opcional y cantidad de personas).',
+        'En una mesa ocupada: "Ver cuenta / Agregar pedido" o "Unir otra mesa" para juntar mesas en una sola cuenta.',
+        'Al cobrar, la mesa pasa a "Por limpiar"; márcala como libre cuando esté lista.',
+        'El botón "+ Mesa" crea mesas nuevas; cada mesa se puede editar o eliminar.',
+      ] },
+    { id: 'cuenta', title: 'Cuenta de la mesa y cobro', roles: ['admin', 'waiter'],
+      summary: 'Todo lo que consumió la mesa, ronda por ronda, y el cobro final.',
+      steps: [
+        '"Agregar pedido" suma una ronda nueva, que va directo a Cocina.',
+        '"Dividir" reparte la cuenta entre varias personas e imprime una por cada una.',
+        '"Pedir cuenta" marca la mesa en amarillo; desde ahí puedes imprimir la factura con o sin IVA.',
+        '"Cobrar": elige propina y, si aplica, un descuento (en % o en $, siempre con motivo).',
+        'El pago puede ser mixto: efectivo $, efectivo Bs, Pago Móvil y tarjeta a la vez; "Resto" completa lo que falta.',
+        'Para clientes de confianza, "Fiado" carga la cuenta a su crédito.',
+      ],
+      tips: ['Anular una ronda pide un motivo y queda registrado en Auditoría.',
+             'Los montos en Bs se calculan con la tasa del día.'] },
+    { id: 'comandas', title: 'Mis pedidos (meseros)', route: '/orders', roles: ['waiter'],
+      summary: 'Los pedidos que tomaste tú, para seguir su estado sin ir a la cocina.',
+      steps: ['Verás cuándo cada pedido pasa a "Listo" para llevarlo a la mesa.'] },
+  ] },
+  { id: 'cocina', label: 'Cocina', topics: [
+    { id: 'kitchen', title: 'Panel de cocina', route: '/kitchen', roles: ['admin', 'chef'],
+      summary: 'Los pedidos llegan solos y en tiempo real, con sonido de aviso.',
+      steps: [
+        'Cada tarjeta muestra la mesa o el cliente, los productos y sus personalizaciones.',
+        'Avanza cada pedido: Pendiente → Preparando → Listo → Completado.',
+        'Filtra por estado con los botones de arriba; el botón del parlante activa o silencia el sonido.',
+        'Más abajo está el resumen del día, que se puede imprimir.',
+      ] },
+    { id: 'inventario', title: 'Inventario', route: '/inventario', roles: ['admin', 'chef'],
+      summary: 'Insumos con su stock, costo y alerta de mínimo. Si el producto tiene receta, el stock se descuenta solo al vender.',
+      steps: [
+        '"Nuevo ítem": nombre, unidad, stock mínimo, costo y % de rendimiento (lo que se aprovecha tras la merma).',
+        '"Registrar compra" suma stock y actualiza el costo.',
+        '"Entrada" y "Salida" sirven para ajustes manuales (mermas, conteos).',
+        '"Historial" muestra cada movimiento con fecha y responsable.',
+      ],
+      tips: ['Las recetas se cargan en Admin, al editar cada producto. Con ellas ves costo y margen.'] },
+  ] },
+  { id: 'caja', label: 'Caja', topics: [
+    { id: 'caja', title: 'Caja', route: '/caja', roles: ['admin', 'cashier'],
+      summary: 'Apertura, movimientos y cierre de la caja del turno.',
+      steps: [
+        'Abre la caja indicando el efectivo base.',
+        'Registra entradas (por ejemplo, cambio) y salidas o gastos (por ejemplo, compra de hielo) con su motivo.',
+        '"Ver corte X" muestra cómo va el turno sin cerrar nada.',
+        '"Cerrar caja (cuadre ciego)": cuentas el efectivo sin ver lo esperado, y el sistema muestra si sobra o falta (reporte Z).',
+      ] },
+    { id: 'despacho', title: 'Despacho (delivery)', route: '/despacho', roles: ['admin', 'cashier'],
+      summary: 'Control de los pedidos a domicilio.',
+      steps: [
+        'Abre o cierra el canal de delivery: cerrado, los clientes no pueden pedir a domicilio.',
+        '"Por confirmar": pedidos nuevos para revisar y aceptar.',
+        '"En curso": lo que está en cocina o en camino, con la ubicación del cliente.',
+      ] },
+    { id: 'fiado', title: 'Fiado / crédito', route: '/fiado', roles: ['admin', 'cashier'],
+      summary: 'Clientes de confianza que pagan después, cada uno con su límite.',
+      steps: [
+        '"+ Cliente": nombre, teléfono y límite de crédito.',
+        'Desde el cobro de una mesa se carga el consumo a su cuenta.',
+        '"Abonar" registra un pago parcial o total.',
+      ],
+      tips: ['Arriba ves el total por cobrar de todos los clientes.'] },
+  ] },
+  { id: 'admin', label: 'Administración', topics: [
+    { id: 'reportes', title: 'Reportes', route: '/reportes', roles: ['admin'],
+      summary: 'Cómo va el negocio en el período que elijas.',
+      steps: [
+        'Elige Hoy, Ayer, 7 días, 30 días, Este mes, o un rango de fechas propio.',
+        'Arriba: ventas netas (ya sin descuentos), pedidos, ticket promedio, propinas y margen bruto.',
+        'Gráficos de ventas por día y horas pico (pasa el mouse sobre una barra para ver el monto).',
+        'Productos más vendidos, con su margen; "CSV de productos" los descarga para Excel.',
+      ],
+      tips: ['El margen solo se calcula para productos que tienen receta cargada.',
+             'Una venta cuenta el día en que se cobró, no cuando se abrió la mesa.'] },
+    { id: 'pagos', title: 'Pagos por aprobar', route: '/pagos', roles: ['admin'],
+      summary: 'Comprobantes de Pago Móvil que subieron los clientes.',
+      steps: ['Revisa la foto y la referencia, y aprueba o rechaza. Al aprobar, el pedido pasa a Cocina.'] },
+    { id: 'cuentas', title: 'Cuentas del negocio', route: '/cuentas', roles: ['admin'],
+      summary: 'Dónde está el dinero: efectivo en divisas, bancos, Zelle, etc.',
+      steps: [
+        '"+ Cuenta": nombre, tipo, moneda y saldo inicial.',
+        'Depósito, Retiro y Gasto mueven el saldo; Transferir pasa dinero entre cuentas.',
+        'El lápiz edita nombre y tipo; la papelera elimina (solo si el saldo es 0).',
+      ] },
+    { id: 'equipo', title: 'Equipo y roles', route: '/equipo', roles: ['admin'],
+      summary: 'Quién trabaja en el local y qué puede ver cada uno.',
+      steps: [
+        'Para sumar a alguien: que cree su cuenta en la app (entra como Cliente).',
+        'Búscalo aquí por nombre o correo y cámbiale el rol: Mesero, Cocina, Cajero o Admin.',
+        'Para quitarle el acceso, devuélvelo a Cliente.',
+      ],
+      tips: ['Cada cambio de rol queda en Auditoría.', 'No puedes quitarte el rol de admin a ti mismo.'] },
+    { id: 'auditoria', title: 'Auditoría', route: '/auditoria', roles: ['admin'],
+      summary: 'Registro de acciones sensibles: rondas anuladas, descuentos y cambios de rol, con quién, cuándo y por qué.',
+      steps: ['Revísala al cierre del día para detectar algo raro.'] },
+    { id: 'admin', title: 'Panel de admin', route: '/admin', roles: ['admin'],
+      summary: 'Configuración del menú y del negocio.',
+      steps: [
+        '"Agregar producto": nombre, precio, foto, categoría, ingredientes, opciones con precio extra y receta (insumos que consume).',
+        'Con la receta cargada, el formulario muestra costo y margen del producto.',
+        'Categorías, Empaque (envases para delivery) y Landing (la portada pública).',
+        'Tasa del día: Bs por $; se usa en todos los cobros y tickets.',
+        '"Clientes registrados" muestra quién tiene cuenta.',
+      ] },
+  ] },
+];
+
+export const ROLE_SUMMARY: { role: UserRole; sees: string }[] = [
+  { role: 'admin', sees: 'Todo: salón, cocina, caja y administración.' },
+  { role: 'waiter', sees: 'Mesas, cuentas, cobros y sus pedidos.' },
+  { role: 'chef', sees: 'Mesas, cocina e inventario.' },
+  { role: 'cashier', sees: 'Mesas, caja, despacho y fiado.' },
+  { role: 'customer', sees: 'Menú, sus pedidos y su cuenta.' },
+];

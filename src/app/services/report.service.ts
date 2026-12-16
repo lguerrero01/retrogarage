@@ -1,0 +1,151 @@
+import { Injectable } from '@angular/core';
+import { supabase } from '../config/supabase.client';
+import { PaymentEntry, RecipeIngredient, recipeCost } from '../models/types';
+import { dayKey, startOfDay } from '../utils/date';
+
+export interface DayPoint { date: string; label: string; sales: number; orders: number; }
+export interface ProductRow { id: string; name: string; qty: number; revenue: number; cost: number; margin: number | null; }
+export interface NamedAmount { key: string; amount: number; count: number; }
+
+export interface SalesReport {
+  sales: number;           // USD, ventas netas (pedidos - descuentos), sin propinas
+  discounts: number;       // descuentos aplicados en cobros de mesa
+  orders: number;
+  avgTicket: number;
+  tips: number;
+  margin: number | null;   // % sobre productos con receta; null si ninguno tiene
+  byDay: DayPoint[];
+  maxDay: number;
+  byHour: number[];        // 24 posiciones, ventas USD
+  maxHour: number;
+  products: ProductRow[];  // ordenados por ingreso
+  byType: NamedAmount[];
+  byMethod: NamedAmount[];
+}
+
+const DAY_MS = 86_400_000;
+const PAGE = 1000;              // tope de filas por request de PostgREST
+const COST_TTL_MS = 5 * 60_000; // recetas y costos cambian poco
+
+const ORDER_COLS = 'id, total, items, order_type, created_at';
+
+/**
+ * Reportes de ventas para el admin, calculados en el cliente (el admin ya lee
+ * todo por RLS). Una venta cuenta el día en que se cerró (archived_at; si aún
+ * no se archivó, su último updated_at), no cuando se abrió: una mesa puede
+ * quedar abierta horas.
+ */
+@Injectable({ providedIn: 'root' })
+export class ReportService {
+  private costCache?: { at: number; byProduct: Map<string, number> };
+
+  /** from/to: cualquier hora de esos días locales; el rango incluye ambos. */
+  async build(from: Date, to: Date): Promise<SalesReport> {
+    const start = startOfDay(from);
+    const end = new Date(startOfDay(to).getTime() + DAY_MS);
+    const s = start.toISOString(), e = end.toISOString();
+
+    const [hist, live, pays, unitCost] = await Promise.all([
+      fetchAll(r => supabase.from('orders_history').select(ORDER_COLS + ', archived_at')
+        .gte('archived_at', s).lt('archived_at', e).neq('status', 'cancelled').order('id').range(r[0], r[1])),
+      fetchAll(r => supabase.from('orders').select(ORDER_COLS + ', updated_at')
+        .gte('updated_at', s).lt('updated_at', e).eq('status', 'completed').order('id').range(r[0], r[1])),
+      fetchAll(r => supabase.from('payments').select('*')
+        .gte('created_at', s).lt('created_at', e).order('id').range(r[0], r[1])),
+      this.unitCosts(),
+    ]);
+
+    const days = new Map<string, DayPoint>();
+    for (let t = start.getTime(); t < end.getTime(); t += DAY_MS) {
+      const d = new Date(t);
+      days.set(dayKey(d), { date: dayKey(d), label: d.toLocaleDateString('es', { day: 'numeric', month: 'short' }), sales: 0, orders: 0 });
+    }
+    const byHour = new Array(24).fill(0);
+    const products = new Map<string, ProductRow & { costed: boolean }>();
+    const types = new Map<string, NamedAmount>();
+    let gross = 0, cost = 0, costedRevenue = 0, count = 0;
+
+    // Un pedido puede estar en las dos tablas un instante (mientras se archiva).
+    const seen = new Set<string>();
+    for (const o of [...hist, ...live]) {
+      if (seen.has(o.id)) continue;
+      seen.add(o.id); count++;
+      const total = Number(o.total) || 0;
+      const closedAt = new Date(o.archived_at ?? o.updated_at ?? o.created_at);
+      gross += total;
+      const day = days.get(dayKey(closedAt));
+      if (day) { day.sales += total; day.orders++; }
+      byHour[closedAt.getHours()] += total;
+      bump(types, o.order_type ?? 'dine-in-staff', total);
+
+      for (const it of (o.items ?? []) as { id: string; name: string; price: number; quantity: number }[]) {
+        const qty = it.quantity || 0;
+        const revenue = (Number(it.price) || 0) * qty;
+        const uc = unitCost.get(it.id);
+        const row = products.get(it.id) ?? { id: it.id, name: it.name, qty: 0, revenue: 0, cost: 0, margin: null, costed: uc !== undefined };
+        row.qty += qty;
+        row.revenue += revenue;
+        if (uc !== undefined) { row.cost += uc * qty; cost += uc * qty; costedRevenue += revenue; }
+        products.set(it.id, row);
+      }
+    }
+
+    const methods = new Map<string, NamedAmount>();
+    let tips = 0, discounts = 0;
+    for (const p of pays) {
+      tips += Number(p.tip) || 0;
+      discounts += Number(p.discount) || 0;
+      for (const m of (p.methods ?? []) as PaymentEntry[]) bump(methods, m.method, Number(m.amountUsd) || 0);
+    }
+
+    const sales = gross - discounts;
+    const byDay = [...days.values()];
+    return {
+      sales, discounts, orders: count, avgTicket: count ? sales / count : 0, tips,
+      margin: marginPct(costedRevenue, cost),
+      byDay, maxDay: Math.max(0, ...byDay.map(d => d.sales)),
+      byHour, maxHour: Math.max(0, ...byHour),
+      products: [...products.values()]
+        .map(({ costed, ...p }) => ({ ...p, margin: costed ? marginPct(p.revenue, p.cost) : null }))
+        .sort((a, b) => b.revenue - a.revenue),
+      byType: sortDesc(types),
+      byMethod: sortDesc(methods),
+    };
+  }
+
+  /** Costo por unidad de cada producto con receta (cacheado unos minutos). */
+  private async unitCosts(): Promise<Map<string, number>> {
+    if (this.costCache && Date.now() - this.costCache.at < COST_TTL_MS) return this.costCache.byProduct;
+    const [prods, inv] = await Promise.all([
+      supabase.from('products').select('id, recipe'),
+      supabase.from('inventory_items').select('id, cost, yield_factor'),
+    ]);
+    if (prods.error) throw prods.error;
+    if (inv.error) throw inv.error;
+    const items = new Map((inv.data ?? []).map(i => [i.id, { cost: Number(i.cost), yieldFactor: Number(i.yield_factor) }]));
+    const byProduct = new Map<string, number>();
+    for (const p of (prods.data ?? []) as { id: string; recipe: RecipeIngredient[] | null }[]) {
+      if (p.recipe?.length) byProduct.set(p.id, recipeCost(p.recipe, items));
+    }
+    this.costCache = { at: Date.now(), byProduct };
+    return byProduct;
+  }
+}
+
+/** Trae todas las filas paginando de a PAGE (PostgREST corta en max-rows sin avisar). */
+async function fetchAll(q: (range: [number, number]) => PromiseLike<{ data: any[] | null; error: any }>): Promise<any[]> {
+  const out: any[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await q([from, from + PAGE - 1]);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGE) return out;
+  }
+}
+
+function marginPct(revenue: number, cost: number): number | null { return revenue > 0 ? (1 - cost / revenue) * 100 : null; }
+function bump(m: Map<string, NamedAmount>, key: string, amount: number) {
+  const r = m.get(key) ?? { key, amount: 0, count: 0 };
+  r.amount += amount; r.count++; m.set(key, r);
+}
+function sortDesc(m: Map<string, NamedAmount>) { return [...m.values()].sort((a, b) => b.amount - a.amount); }

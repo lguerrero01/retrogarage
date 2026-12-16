@@ -213,6 +213,13 @@ summary::-webkit-details-marker { display: none; }
   .page-narrow { @apply lg:max-w-2xl; }
   /* Listas de tarjetas: una columna en móvil, 2–3 en escritorio. */
   .card-grid   { @apply grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3; }
+  /* Chips de filtro/selección (rangos, filtros, motivos). */
+  .chip     { @apply rounded-full border border-gray-200 bg-white px-4 py-1.5 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-50; }
+  .chip-on  { @apply border-brand-indigo bg-brand-indigo text-white hover:bg-brand-indigo; }
+  .chip-sm  { @apply px-2.5 py-1 text-xs; }
+  /* Panel blanco de dashboard y su título. */
+  .panel       { @apply rounded-2xl bg-white p-5 shadow-sm; }
+  .panel-title { @apply mb-4 text-xs font-bold uppercase tracking-wider text-gray-500; }
   /* Paneles laterales que acompañan el scroll, justo bajo el header. */
   .sticky-under-header { position: sticky; top: calc(var(--header-h) + 1rem); }
 }

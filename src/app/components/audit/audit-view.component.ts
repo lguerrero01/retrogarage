@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { LucideAngularModule, ArrowLeft, ShieldAlert, RefreshCw } from 'lucide-angular';
 import { AuditService } from '../../services/audit.service';
-import { AuditEntry } from '../../models/types';
+import { AuditEntry, AUDIT_ACTION_LABELS } from '../../models/types';
 
 @Component({
   selector: 'app-audit-view',
@@ -78,7 +78,7 @@ export class AuditViewComponent implements OnInit {
   }
 
   label(action: string): string {
-    return { void_order: 'Ronda anulada' }[action] ?? action;
+    return AUDIT_ACTION_LABELS[action] ?? action;
   }
 
   itemsCount(e: AuditEntry): number {
