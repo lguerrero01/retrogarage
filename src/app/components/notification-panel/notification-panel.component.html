@@ -5,7 +5,7 @@
     class="relative p-2 text-white hover:bg-white/10 rounded-lg transition-colors">
     <lucide-icon [img]="Bell" class="h-6 w-6"></lucide-icon>
     <span *ngIf="unreadCount > 0"
-          class="absolute -top-1 -right-1 bg-[#ed450d] text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold animate-pulse">
+          class="absolute -top-1 -right-1 bg-brand-orange text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold animate-pulse">
       {{unreadCount > 99 ? '99+' : unreadCount}}
     </span>
   </button>
@@ -15,7 +15,7 @@
        class="absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-xl border z-50 max-h-96 overflow-hidden">
 
     <!-- Header -->
-    <div class="bg-gradient-to-r from-[#2a23b8] to-[#8624ce] text-white p-4">
+    <div class="bg-gradient-to-r from-brand-indigo to-brand-purple text-white p-4">
       <div class="flex items-center justify-between">
         <h3 class="font-bold">Notificaciones</h3>
         <div class="flex items-center space-x-2">
@@ -59,7 +59,7 @@
                 {{notification.title}}
               </h4>
               <div class="flex items-center space-x-1">
-                <span *ngIf="!notification.read" class="w-2 h-2 bg-[#ed450d] rounded-full"></span>
+                <span *ngIf="!notification.read" class="w-2 h-2 bg-brand-orange rounded-full"></span>
                 <button
                   (click)="markAsRead(notification.id); $event.stopPropagation()"
                   class="text-gray-400 hover:text-gray-600 transition-colors">

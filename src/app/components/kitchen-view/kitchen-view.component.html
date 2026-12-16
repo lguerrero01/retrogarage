@@ -4,7 +4,7 @@
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
       <div>
         <h1 class="text-2xl sm:text-4xl font-bold text-gray-800 mb-1">
-          Panel de <span class="text-[#ed450d]">Cocina</span>
+          Panel de <span class="text-brand-orange">Cocina</span>
         </h1>
         <p class="text-sm sm:text-base text-gray-600">
           Gestiona y monitorea todas las órdenes en tiempo real
@@ -15,15 +15,16 @@
         <!-- Sound Toggle -->
         <button
           (click)="toggleSound()"
-          [class]="soundEnabled ? 'bg-[#8624ce] text-white' : 'bg-gray-200 text-gray-600'"
-          class="p-2 rounded-lg transition-colors"
+          [class]="soundEnabled ? 'bg-brand-purple text-white' : 'bg-gray-200 text-gray-600'"
+          class="h-11 w-11 flex items-center justify-center rounded-lg transition-colors"
+          [attr.aria-label]="soundEnabled ? 'Desactivar sonidos' : 'Activar sonidos'"
           title="{{soundEnabled ? 'Desactivar sonidos' : 'Activar sonidos'}}">
           <lucide-icon [img]="soundEnabled ? Volume2 : VolumeX" class="h-5 w-5"></lucide-icon>
         </button>
 
         <!-- New Orders Alert -->
         <div *ngIf="hasNewOrders"
-             class="flex items-center space-x-1.5 bg-[#fac20a] text-[#2a23b8] px-3 py-1.5 rounded-lg font-medium animate-pulse text-sm">
+             class="flex items-center space-x-1.5 bg-brand-gold text-brand-indigo px-3 py-1.5 rounded-lg font-medium animate-pulse text-sm">
           <lucide-icon [img]="Bell" class="h-4 w-4 animate-bounce"></lucide-icon>
           <span>¡{{newOrdersCount}} nueva{{newOrdersCount > 1 ? 's' : ''}}!</span>
         </div>
@@ -39,11 +40,6 @@
 
     <!-- Stats -->
     <app-kitchen-stats></app-kitchen-stats>
-
-    <!-- Daily Summary -->
-    <div class="mb-8">
-      <app-daily-summary></app-daily-summary>
-    </div>
 
     <!-- Filters -->
     <div class="mb-6">
@@ -68,7 +64,7 @@
     </div>
 
     <!-- Skeletons -->
-    <div *ngIf="isLoading" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    <div *ngIf="isLoading" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5">
       <app-skeleton-card *ngFor="let s of skeletons" imageHeight="h-32" [showActions]="true"></app-skeleton-card>
     </div>
 
@@ -86,14 +82,30 @@
 
     <!-- Order cards con stagger -->
     <div *ngIf="!isLoading && filteredOrders.length > 0"
-         class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+         class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5">
       <div *ngFor="let order of filteredOrders; let i = index; trackBy: trackByOrderId"
            [class]="staggerClass(i)">
         <app-order-card
           [order]="order"
-          [class]="order.status === 'pending' && isNewOrder(order) ? 'ring-2 ring-[#fac20a] ring-offset-2 rounded-xl' : ''">
+          [class]="order.status === 'pending' && isNewOrder(order) ? 'ring-2 ring-brand-gold ring-offset-2 rounded-xl' : ''">
         </app-order-card>
       </div>
     </div>
+
+    <!-- Cierre de venta: secundario en cocina, plegado al final -->
+    <details class="group mt-10 bg-white rounded-2xl shadow-sm">
+      <summary class="flex items-center justify-between min-h-[48px] px-5 cursor-pointer select-none font-semibold text-gray-700 list-none">
+        Cierre de venta del día
+        <lucide-icon [img]="ChevronDown" class="h-5 w-5 text-gray-500 transition-transform group-open:rotate-180"></lucide-icon>
+      </summary>
+      <div class="px-2 pb-2 sm:px-4 sm:pb-4">
+        <!-- Se crea (y consulta datos) solo al desplegar -->
+        @defer (on viewport) {
+          <app-daily-summary></app-daily-summary>
+        } @placeholder {
+          <div class="h-10"></div>
+        }
+      </div>
+    </details>
   </div>
 </div>

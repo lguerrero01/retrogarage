@@ -22,7 +22,7 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
        (click)="$event.stopPropagation()">
 
     <!-- Header -->
-    <div class="bg-gradient-to-r from-[#2a23b8] to-[#8624ce] px-5 py-4 rounded-t-2xl sm:rounded-t-2xl flex items-center justify-between flex-shrink-0">
+    <div class="bg-gradient-to-r from-brand-indigo to-brand-purple px-5 py-4 rounded-t-2xl sm:rounded-t-2xl flex items-center justify-between flex-shrink-0">
       <div>
         <h2 class="text-white font-bold text-lg">Configuración de Landing</h2>
         <p class="text-white/70 text-xs mt-0.5">Personaliza la página pública del restaurante</p>
@@ -36,9 +36,9 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
     <div class="flex overflow-x-auto scrollbar-hide border-b flex-shrink-0">
       <button *ngFor="let t of tabs" (click)="activeTab = t.id"
         class="flex-shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors"
-        [class.text-[#2a23b8]]="activeTab === t.id"
+        [class.text-brand-indigo]="activeTab === t.id"
         [class.border-b-2]="activeTab === t.id"
-        [class.border-[#2a23b8]]="activeTab === t.id"
+        [class.border-brand-indigo]="activeTab === t.id"
         [class.text-gray-500]="activeTab !== t.id">
         <lucide-icon [img]="t.icon" class="h-4 w-4 flex-shrink-0"></lucide-icon>
         <span>{{ t.label }}</span>
@@ -53,34 +53,34 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
         <div>
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Nombre del restaurante</label>
           <input type="text" [(ngModel)]="form.name" placeholder="Retro Garage"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Eslogan</label>
           <input type="text" [(ngModel)]="form.tagline" placeholder="La experiencia gastronómica con estilo retro"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Descripción</label>
           <textarea [(ngModel)]="form.description" rows="3" placeholder="Cuéntale a tus clientes sobre el restaurante..."
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none resize-none"></textarea>
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none resize-none"></textarea>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Teléfono</label>
             <input type="tel" [(ngModel)]="form.phone" placeholder="+52 55 0000 0000"
-              class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+              class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
           </div>
           <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Horario</label>
             <input type="text" [(ngModel)]="form.hours" placeholder="Lun-Dom 12:00 - 23:00"
-              class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+              class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
           </div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Dirección</label>
           <input type="text" [(ngModel)]="form.address" placeholder="Av. Principal #123, Ciudad"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
         </div>
 
         <!-- Stats -->
@@ -88,7 +88,7 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
           <div class="flex items-center justify-between mb-2">
             <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide">Estadísticas (banda de color)</label>
             <button *ngIf="(form.stats?.length ?? 0) < 6" (click)="addStat()"
-              class="flex items-center gap-1 text-xs font-semibold text-[#2a23b8] hover:text-[#2a23b8]/80 transition-colors">
+              class="flex items-center gap-1 text-xs font-semibold text-brand-indigo hover:text-brand-indigo/80 transition-colors">
               <lucide-icon [img]="Plus" class="h-3.5 w-3.5"></lucide-icon> Agregar
             </button>
           </div>
@@ -98,11 +98,11 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
                  class="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
               <input type="text" [(ngModel)]="stat.num"
                 placeholder="100+" maxlength="8"
-                class="w-20 bg-transparent text-sm font-bold text-gray-800 outline-none border-b border-gray-300 focus:border-[#2a23b8] pb-0.5">
+                class="w-20 bg-transparent text-sm font-bold text-gray-800 outline-none border-b border-gray-300 focus:border-brand-indigo pb-0.5">
               <span class="text-gray-300">|</span>
               <input type="text" [(ngModel)]="stat.label"
                 placeholder="Descripción"
-                class="flex-1 bg-transparent text-sm text-gray-600 outline-none border-b border-gray-300 focus:border-[#2a23b8] pb-0.5">
+                class="flex-1 bg-transparent text-sm text-gray-600 outline-none border-b border-gray-300 focus:border-brand-indigo pb-0.5">
               <button (click)="removeStat(i)" class="text-gray-300 hover:text-red-400 transition-colors flex-shrink-0">
                 <lucide-icon [img]="Trash2" class="h-4 w-4"></lucide-icon>
               </button>
@@ -195,7 +195,7 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
               </div>
             </div>
             <label *ngIf="(form.gallery_images?.length ?? 0) < 10"
-                   class="aspect-square rounded-lg border-2 border-dashed border-gray-200 flex flex-col items-center justify-center cursor-pointer hover:border-[#2a23b8] hover:bg-blue-50/50 transition-colors">
+                   class="aspect-square rounded-lg border-2 border-dashed border-gray-200 flex flex-col items-center justify-center cursor-pointer hover:border-brand-indigo hover:bg-blue-50/50 transition-colors">
               <lucide-icon [img]="Plus" class="h-6 w-6 text-gray-300"></lucide-icon>
               <span class="text-xs text-gray-400 mt-1">{{ uploadingGallery ? '...' : 'Agregar' }}</span>
               <input type="file" accept="image/*" class="hidden" (change)="addGallery($event)" [disabled]="uploadingGallery">
@@ -211,21 +211,21 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
             <span class="flex items-center gap-1.5"><lucide-icon [img]="Smartphone" class="h-3.5 w-3.5"></lucide-icon> URL Play Store</span>
           </label>
           <input type="url" [(ngModel)]="form.playstore_url" placeholder="https://play.google.com/store/apps/details?id=..."
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
             <span class="flex items-center gap-1.5"><lucide-icon [img]="Instagram" class="h-3.5 w-3.5"></lucide-icon> Instagram</span>
           </label>
           <input type="url" [(ngModel)]="form.instagram_url" placeholder="https://instagram.com/retrogarage"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
             <span class="flex items-center gap-1.5"><lucide-icon [img]="Facebook" class="h-3.5 w-3.5"></lucide-icon> Facebook</span>
           </label>
           <input type="url" [(ngModel)]="form.facebook_url" placeholder="https://facebook.com/retrogarage"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
         </div>
 
         <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 mt-2">
@@ -237,7 +237,7 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
             Los cambios que guardes aquí se reflejan automáticamente en la página pública del restaurante.
           </p>
           <a *ngIf="landingUrl" [href]="landingUrl" target="_blank"
-             class="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#2a23b8] hover:underline">
+             class="mt-2 flex items-center gap-1.5 text-xs font-semibold text-brand-indigo hover:underline">
             <lucide-icon [img]="ExternalLink" class="h-3.5 w-3.5"></lucide-icon>
             Ver landing page
           </a>
@@ -251,7 +251,7 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
             Define el horario de atención. Fuera de horario los clientes no podrán enviar pedidos online.
           </p>
           <button (click)="copyHoursToAll()"
-            class="self-start sm:self-auto flex items-center gap-1 text-xs font-semibold text-[#2a23b8] hover:text-[#2a23b8]/80 transition-colors flex-shrink-0">
+            class="self-start sm:self-auto flex items-center gap-1 text-xs font-semibold text-brand-indigo hover:text-brand-indigo/80 transition-colors flex-shrink-0">
             <lucide-icon [img]="Copy" class="h-3.5 w-3.5"></lucide-icon> Copiar lunes a todos
           </button>
         </div>
@@ -262,17 +262,17 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
             <div class="flex items-center justify-between sm:justify-start sm:gap-3 sm:w-44 sm:flex-shrink-0">
               <span class="text-sm font-semibold text-gray-700">{{ dayName(d.day) }}</span>
               <label class="flex items-center gap-1.5 text-xs text-gray-500 cursor-pointer">
-                <input type="checkbox" [(ngModel)]="d.closed" class="accent-[#ed450d]">
+                <input type="checkbox" [(ngModel)]="d.closed" class="accent-brand-orange">
                 Cerrado
               </label>
             </div>
 
             <div class="flex items-center gap-2 sm:flex-1 sm:justify-end" [class.opacity-40]="d.closed" [class.pointer-events-none]="d.closed">
               <input type="time" [(ngModel)]="d.open"
-                class="flex-1 sm:flex-none min-w-0 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+                class="flex-1 sm:flex-none min-w-0 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
               <span class="text-gray-300 text-xs flex-shrink-0">a</span>
               <input type="time" [(ngModel)]="d.close"
-                class="flex-1 sm:flex-none min-w-0 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+                class="flex-1 sm:flex-none min-w-0 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
             </div>
           </div>
         </div>
@@ -280,7 +280,7 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
         <div>
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Zona horaria</label>
           <input type="text" [(ngModel)]="form.timezone" placeholder="America/Caracas"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
           <p class="text-xs text-gray-400 mt-1">Formato IANA. Ej: America/Caracas, America/Bogota.</p>
         </div>
       </div>
@@ -294,37 +294,37 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
         <div>
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Banco</label>
           <input type="text" [(ngModel)]="form.pago_movil!.bank" placeholder="Ej. Banesco (0134)"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Cédula / RIF</label>
             <input type="text" [(ngModel)]="form.pago_movil!.id_number" placeholder="V-12345678"
-              class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+              class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
           </div>
           <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Teléfono</label>
             <input type="tel" [(ngModel)]="form.pago_movil!.phone" placeholder="0414-0000000"
-              class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+              class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
           </div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Titular de la cuenta</label>
           <input type="text" [(ngModel)]="form.pago_movil!.holder" placeholder="Nombre del titular"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
         </div>
 
         <div class="border-t border-gray-100 pt-4">
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">WhatsApp del negocio</label>
           <input type="tel" [(ngModel)]="form.whatsapp_number" placeholder="584121234567 (código país + número)"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
           <p class="text-xs text-gray-400 mt-1">Solo dígitos con código de país. El cliente enviará su pedido aquí por WhatsApp.</p>
         </div>
 
         <div class="border-t border-gray-100 pt-4">
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Tarifa de delivery (USD)</label>
           <input type="number" min="0" step="0.01" [(ngModel)]="form.delivery_fee"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
           <p class="text-xs text-gray-400 mt-1">Costo fijo que se suma al total cuando el cliente elige delivery.</p>
         </div>
 
@@ -350,7 +350,7 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
           <div class="flex items-center justify-between mb-1">
             <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide">Zonas de reparto</label>
             <button type="button" (click)="addZone()"
-              class="text-[#2a23b8] hover:text-[#2a23b8]/80 text-xs font-bold flex items-center gap-1">
+              class="text-brand-indigo hover:text-brand-indigo/80 text-xs font-bold flex items-center gap-1">
               <lucide-icon [img]="Plus" class="h-3.5 w-3.5"></lucide-icon> Agregar zona
             </button>
           </div>
@@ -358,11 +358,11 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
           <div class="space-y-2">
             <div *ngFor="let z of form.delivery_zones; let i = index" class="flex items-center gap-2">
               <input type="text" [(ngModel)]="z.name" placeholder="Nombre de la zona"
-                class="flex-1 min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+                class="flex-1 min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
               <div class="relative w-24 flex-shrink-0">
                 <span class="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
                 <input type="number" min="0" step="0.01" [(ngModel)]="z.fee"
-                  class="w-full border border-gray-200 rounded-lg pl-5 pr-2 py-2 text-sm focus:ring-2 focus:ring-[#2a23b8]/30 focus:border-[#2a23b8] outline-none">
+                  class="w-full border border-gray-200 rounded-lg pl-5 pr-2 py-2 text-sm focus:ring-2 focus:ring-brand-indigo/30 focus:border-brand-indigo outline-none">
               </div>
               <button type="button" (click)="removeZone(i)" class="text-red-400 hover:text-red-600 flex-shrink-0">
                 <lucide-icon [img]="Trash2" class="h-4 w-4"></lucide-icon>
@@ -382,7 +382,7 @@ type Tab = 'info' | 'images' | 'social' | 'hours' | 'pago';
       <div class="flex gap-2 flex-shrink-0">
         <button (click)="close.emit()" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-900 font-medium">Cancelar</button>
         <button (click)="save()" [disabled]="isSaving"
-          class="bg-[#2a23b8] hover:bg-[#2a23b8]/90 disabled:opacity-60 text-white px-5 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors">
+          class="bg-brand-indigo hover:bg-brand-indigo/90 disabled:opacity-60 text-white px-5 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors">
           <lucide-icon [img]="Save" class="h-4 w-4"></lucide-icon>
           {{ isSaving ? 'Guardando...' : 'Guardar' }}
         </button>

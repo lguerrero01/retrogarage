@@ -5,7 +5,7 @@
     <!-- Hero -->
     <div class="text-center mb-6 sm:mb-10 animate-slideInDown">
       <h1 class="text-3xl sm:text-5xl font-bold text-gray-800 mb-2 sm:mb-4">
-        Nuestro <span class="text-[#ed450d]">Menú</span>
+        Nuestro <span class="text-brand-orange">Menú</span>
       </h1>
       <p class="text-base sm:text-xl text-gray-500 max-w-2xl mx-auto">
         Ingredientes frescos, preparados con mucho amor
@@ -57,12 +57,12 @@
         </app-category-filter>
 
         <!-- Skeletons mientras carga -->
-        <div *ngIf="isLoading" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div *ngIf="isLoading" class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
           <app-skeleton-card *ngFor="let s of skeletons" [showActions]="true"></app-skeleton-card>
         </div>
 
         <!-- Cards con stagger -->
-        <div *ngIf="!isLoading" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div *ngIf="!isLoading" class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
           <div *ngFor="let item of filteredItems; let i = index" [class]="staggerClass(i)">
             <app-menu-card [item]="item"></app-menu-card>
           </div>
@@ -80,7 +80,7 @@
 
       <!-- Cart Desktop -->
       <div class="hidden lg:block lg:col-span-1">
-        <div class="sticky top-20">
+        <div class="sticky-under-header">
           <app-cart-summary></app-cart-summary>
         </div>
       </div>
@@ -90,9 +90,9 @@
   <!-- FAB carrito mobile -->
   <button *ngIf="cartItemCount > 0"
     (click)="toggleMobileCart()"
-    class="lg:hidden fixed bottom-20 right-4 z-30 bg-[#ed450d] text-white w-14 h-14 rounded-full shadow-2xl
+    class="lg:hidden fixed bottom-20 right-4 z-30 bg-brand-orange text-white w-14 h-14 rounded-full shadow-2xl
            flex items-center justify-center font-bold text-lg press-effect animate-bounceIn
-           ring-4 ring-[#ed450d]/30">
+           ring-4 ring-brand-orange/30">
     {{cartItemCount}}
   </button>
 

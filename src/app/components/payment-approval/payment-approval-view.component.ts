@@ -14,11 +14,11 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
   standalone: true,
   imports: [CommonModule, LucideAngularModule],
   template: `
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 py-6 page-with-bottom-nav">
+  <div class="page">
     <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 flex items-center gap-2 animate-fadeInUp">
-      <lucide-icon [img]="Receipt" class="h-7 w-7 text-[#2a23b8]"></lucide-icon>
+      <lucide-icon [img]="Receipt" class="h-7 w-7 text-brand-indigo"></lucide-icon>
       Pagos por aprobar
-      <span *ngIf="pending.length" class="text-sm bg-[#ed450d] text-white rounded-full px-2.5 py-0.5">{{ pending.length }}</span>
+      <span *ngIf="pending.length" class="text-sm bg-brand-orange text-white rounded-full px-2.5 py-0.5">{{ pending.length }}</span>
     </h1>
 
     <div *ngIf="pending.length === 0" class="text-center py-20 text-gray-400 animate-fadeIn">
@@ -26,9 +26,9 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
       <p class="font-semibold">No hay pagos pendientes de revisión</p>
     </div>
 
-    <div class="space-y-4 mt-6">
+    <div class="card-grid mt-6 !gap-4">
       <div *ngFor="let o of pending; let i = index"
-           class="bg-white rounded-2xl shadow-lg p-5 animate-fadeInUp" [class]="'stagger-' + (i % 8 + 1)">
+           class="bg-white rounded-2xl shadow-lg p-5 animate-fadeInUp flex flex-col" [class]="'stagger-' + (i % 8 + 1)">
         <div class="flex items-start justify-between gap-3">
           <div>
             <p class="font-bold text-gray-900">{{ o.customer.name || 'Cliente' }}</p>
@@ -41,19 +41,19 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
               </span>
             </p>
             <a *ngIf="o.orderType === 'delivery' && mapsUrl(o)" [href]="mapsUrl(o)" target="_blank" rel="noopener"
-              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2a23b8] hover:underline mt-0.5">
+              class="inline-flex items-center gap-1 text-xs font-semibold text-brand-indigo hover:underline mt-0.5">
               <lucide-icon [img]="Navigation" class="h-3 w-3"></lucide-icon> Ver ubicación
             </a>
           </div>
           <div class="text-right">
-            <p class="text-xl font-extrabold text-[#ed450d]">\${{ o.total.toFixed(2) }}</p>
+            <p class="text-xl font-extrabold text-brand-orange">\${{ o.total.toFixed(2) }}</p>
             <p class="text-xs text-gray-400">Ref: {{ o.paymentReference || '—' }}</p>
           </div>
         </div>
 
         <div class="mt-3 text-sm text-gray-500">{{ o.items.length }} ítem(s)</div>
 
-        <div class="mt-4 flex flex-wrap gap-2">
+        <div class="mt-auto pt-4 flex flex-wrap gap-2">
           <button (click)="viewProof(o)"
             class="flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2.5 rounded-xl font-semibold text-sm press-effect transition-colors">
             <lucide-icon [img]="Eye" class="h-4 w-4"></lucide-icon> Ver comprobante

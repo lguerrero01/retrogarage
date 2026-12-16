@@ -4,9 +4,17 @@
 
 /* ── Fuentes ───────────────────────────────────────────────── */
 :root {
+  /* Paleta de marca (OKLCH). Cambiar aquí cambia toda la app. */
+  --brand-indigo: oklch(45.1% 0.206 275.8);
+  --brand-orange: oklch(63.4% 0.189 36);
+  --brand-purple: oklch(53.5% 0.215 304.2);
+  --brand-gold:   oklch(84.6% 0.148 86.4);
+  --brand-canvas: oklch(98% 0.005 78.3);
+  --header-h: 3.5rem; /* alto del header; fuente única para lo que se pega debajo */
   --font-display: 'Playfair Display', Georgia, serif;
   --font-body: 'Inter', system-ui, sans-serif;
 }
+@media screen(sm) { :root { --header-h: 4rem; } }  /* = h-16 del header en sm+ */
 
 body {
   margin: 0;
@@ -137,7 +145,9 @@ h1, h2 {
 
 /* ── Glassmorphism header ───────────────────────────────────── */
 .header-glass {
-  background: linear-gradient(135deg, rgba(42,35,184,0.95) 0%, rgba(134,36,206,0.95) 100%);
+  background: linear-gradient(135deg in oklab,
+    color-mix(in oklab, var(--brand-indigo) 95%, transparent),
+    color-mix(in oklab, var(--brand-purple) 95%, transparent));
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-bottom: 1px solid rgba(255,255,255,0.1);
@@ -172,7 +182,7 @@ h1, h2 {
   padding-bottom: 80px;
 }
 
-@media (min-width: 1024px) {
+@media screen(lg) {
   .page-with-bottom-nav {
     padding-bottom: 0;
   }
@@ -191,3 +201,43 @@ html {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Sin marcador nativo en <details> (Safari) */
+summary::-webkit-details-marker { display: none; }
+
+/* ── Layout de vistas: columna en móvil, ancho completo en escritorio ── */
+@layer components {
+  /* Contenedor de página. El hueco del bottom-nav lo reserva el shell (.page-with-bottom-nav). */
+  .page        { @apply max-w-2xl mx-auto px-4 pt-4 pb-6 lg:max-w-7xl lg:px-8 lg:pt-6 lg:pb-10; }
+  /* Formularios: se quedan angostos también en escritorio. */
+  .page-narrow { @apply lg:max-w-2xl; }
+  /* Listas de tarjetas: una columna en móvil, 2–3 en escritorio. */
+  .card-grid   { @apply grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3; }
+  /* Paneles laterales que acompañan el scroll, justo bajo el header. */
+  .sticky-under-header { position: sticky; top: calc(var(--header-h) + 1rem); }
+}
+
+/* ── Shell de escritorio: reserva el ancho de la barra lateral si existe (:has) ── */
+:root { --side-nav-w: 15rem; }
+:root:has(.side-nav.collapsed) { --side-nav-w: 4.5rem; }
+@media screen(lg) {
+  .app-main:has(~ app-side-nav .side-nav) { padding-inline-start: var(--side-nav-w); }
+}
+@media screen(lg) and (prefers-reduced-motion: no-preference) {
+  .app-main { transition: padding-inline-start 0.2s ease; }
+}
+
+/* Títulos más equilibrados en varias líneas */
+h1, h2, h3 { text-wrap: balance; }
+
+/* ── Transiciones entre rutas (View Transitions API, mejora progresiva) ── */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: 120ms ease-in both vt-fade-out; }
+  ::view-transition-new(root) { animation: 220ms ease-out both vt-fade-in; }
+}
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in  { from { opacity: 0; translate: 0 6px; } }
+/* Header y barras de navegación quedan fijas durante la transición */
+app-header > header { view-transition-name: app-header; }
+.side-nav          { view-transition-name: side-nav; }
+.bottom-nav        { view-transition-name: bottom-nav; }

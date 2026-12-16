@@ -15,10 +15,10 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
   standalone: true,
   imports: [CommonModule, LucideAngularModule],
   template: `
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 py-6 page-with-bottom-nav space-y-6">
+  <div class="page space-y-6">
     <div class="flex items-center justify-between gap-3 animate-fadeInUp">
       <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 flex items-center gap-2">
-        <lucide-icon [img]="Bike" class="h-7 w-7 text-[#ed450d]"></lucide-icon>
+        <lucide-icon [img]="Bike" class="h-7 w-7 text-brand-orange"></lucide-icon>
         Despacho delivery
       </h1>
     </div>
@@ -38,15 +38,16 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
       </button>
     </div>
 
+    <div class="grid gap-6 lg:grid-cols-3 lg:items-start">
     <!-- Por confirmar -->
-    <div>
+    <div class="lg:col-span-2">
       <h2 class="text-sm font-bold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-2">
         Por confirmar
-        <span *ngIf="toConfirm.length" class="bg-[#ed450d] text-white rounded-full px-2 py-0.5 text-xs">{{ toConfirm.length }}</span>
+        <span *ngIf="toConfirm.length" class="bg-brand-orange text-white rounded-full px-2 py-0.5 text-xs">{{ toConfirm.length }}</span>
       </h2>
       <p *ngIf="toConfirm.length === 0" class="text-sm text-gray-400 py-4">No hay pedidos por confirmar.</p>
 
-      <div class="space-y-3">
+      <div class="grid gap-3 xl:grid-cols-2">
         <div *ngFor="let o of toConfirm; let i = index"
              class="bg-white rounded-2xl shadow-lg p-4 animate-fadeInUp" [class]="'stagger-' + (i % 8 + 1)">
           <div class="flex items-start justify-between gap-3">
@@ -54,16 +55,16 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
               <p class="font-bold text-gray-900">{{ o.customer.name || 'Cliente' }}</p>
               <p class="text-xs text-gray-400">{{ o.customer.phone }} · #{{ o.id.slice(-6) }}</p>
               <p *ngIf="o.deliveryAddress" class="text-sm text-gray-600 flex items-start gap-1.5 mt-1">
-                <lucide-icon [img]="MapPin" class="h-4 w-4 text-[#ed450d] mt-0.5 flex-shrink-0"></lucide-icon>
+                <lucide-icon [img]="MapPin" class="h-4 w-4 text-brand-orange mt-0.5 flex-shrink-0"></lucide-icon>
                 <span>{{ o.deliveryAddress.address }}<span *ngIf="o.deliveryAddress.reference" class="text-gray-400"> — {{ o.deliveryAddress.reference }}</span></span>
               </p>
               <a *ngIf="mapsUrl(o)" [href]="mapsUrl(o)" target="_blank" rel="noopener"
-                class="inline-flex items-center gap-1 text-xs font-semibold text-[#2a23b8] hover:underline mt-0.5">
+                class="inline-flex items-center gap-1 text-xs font-semibold text-brand-indigo hover:underline mt-0.5">
                 <lucide-icon [img]="Navigation" class="h-3 w-3"></lucide-icon> Ver ubicación
               </a>
             </div>
             <div class="text-right flex-shrink-0">
-              <p class="text-xl font-extrabold text-[#ed450d]">\${{ o.total.toFixed(2) }}</p>
+              <p class="text-xl font-extrabold text-brand-orange">\${{ o.total.toFixed(2) }}</p>
               <p class="text-xs text-gray-400">Ref: {{ o.paymentReference || '—' }}</p>
               <p class="text-xs text-gray-400">{{ o.items.length }} ítem(s)</p>
             </div>
@@ -71,7 +72,7 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 
           <div class="mt-4 flex flex-wrap gap-2">
             <button (click)="confirm(o)" [disabled]="busyId === o.id"
-              class="flex-1 min-w-[200px] flex items-center justify-center gap-2 bg-[#ed450d] hover:bg-[#ed450d]/90 text-white px-4 py-3 rounded-xl font-bold text-sm press-effect transition-colors disabled:opacity-50">
+              class="flex-1 min-w-[200px] flex items-center justify-center gap-2 bg-brand-orange hover:bg-brand-orange/90 text-white px-4 py-3 rounded-xl font-bold text-sm press-effect transition-colors disabled:opacity-50">
               <lucide-icon [img]="ChefHat" class="h-4 w-4"></lucide-icon>
               {{ busyId === o.id ? 'Enviando...' : 'Confirmar y enviar a cocina' }}
             </button>
@@ -89,10 +90,10 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
     </div>
 
     <!-- En curso -->
-    <div>
+    <div class="lg:sticky-under-header">
       <h2 class="text-sm font-bold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-2">
         En cocina / en curso
-        <span *ngIf="inProgress.length" class="bg-[#2a23b8] text-white rounded-full px-2 py-0.5 text-xs">{{ inProgress.length }}</span>
+        <span *ngIf="inProgress.length" class="bg-brand-indigo text-white rounded-full px-2 py-0.5 text-xs">{{ inProgress.length }}</span>
       </h2>
       <p *ngIf="inProgress.length === 0" class="text-sm text-gray-400 py-4">Sin pedidos en curso.</p>
 
@@ -104,13 +105,14 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
             <p *ngIf="o.deliveryAddress" class="text-xs text-gray-500 truncate">{{ o.deliveryAddress.address }}</p>
           </div>
           <div class="flex items-center gap-2 flex-shrink-0">
-            <a *ngIf="mapsUrl(o)" [href]="mapsUrl(o)" target="_blank" rel="noopener" class="text-[#2a23b8]">
+            <a *ngIf="mapsUrl(o)" [href]="mapsUrl(o)" target="_blank" rel="noopener" class="text-brand-indigo">
               <lucide-icon [img]="Navigation" class="h-4 w-4"></lucide-icon>
             </a>
             <span class="text-xs font-bold px-2.5 py-1 rounded-full" [class]="statusClass(o.status)">{{ statusText(o.status) }}</span>
           </div>
         </div>
       </div>
+    </div>
     </div>
   </div>
 
@@ -174,9 +176,9 @@ export class DespachoViewComponent implements OnInit, OnDestroy {
   }
 
   statusClass(s: Order['status']): string {
-    return s === 'pending' ? 'bg-[#fac20a] text-[#2a23b8]'
-      : s === 'preparing' ? 'bg-[#ed450d] text-white'
-      : s === 'ready' ? 'bg-[#8624ce] text-white'
+    return s === 'pending' ? 'bg-brand-gold text-brand-indigo'
+      : s === 'preparing' ? 'bg-brand-orange text-white'
+      : s === 'ready' ? 'bg-brand-purple text-white'
       : 'bg-gray-200 text-gray-700';
   }
 

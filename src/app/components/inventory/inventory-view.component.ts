@@ -26,13 +26,13 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
     InventoryHistoryComponent, SkeletonCardComponent
   ],
   template: `
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 page-with-bottom-nav">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
       <!-- Encabezado -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 animate-fadeInUp">
         <div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 flex items-center gap-2">
-            <lucide-icon [img]="Boxes" class="h-7 w-7 text-[#2a23b8]"></lucide-icon>
+            <lucide-icon [img]="Boxes" class="h-7 w-7 text-brand-indigo"></lucide-icon>
             Inventario
           </h1>
           <p class="text-sm text-gray-400 mt-0.5">Gestión de insumos y existencias</p>
@@ -44,7 +44,7 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
             <span class="hidden sm:inline">Historial</span>
           </button>
           <button *ngIf="isAdmin" (click)="openForm(null)"
-            class="flex items-center gap-2 bg-[#2a23b8] hover:bg-[#2a23b8]/90 text-white font-semibold px-4 py-2.5 rounded-xl press-effect transition-colors">
+            class="flex items-center gap-2 bg-brand-indigo hover:bg-brand-indigo/90 text-white font-semibold px-4 py-2.5 rounded-xl press-effect transition-colors">
             <lucide-icon [img]="Plus" class="h-4 w-4"></lucide-icon>
             Nuevo ítem
           </button>
@@ -59,9 +59,9 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
         </div>
         <div class="bg-white rounded-2xl shadow p-4">
           <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide flex items-center gap-1">
-            <lucide-icon [img]="AlertTriangle" class="h-3.5 w-3.5 text-[#fac20a]"></lucide-icon> Bajo
+            <lucide-icon [img]="AlertTriangle" class="h-3.5 w-3.5 text-brand-gold"></lucide-icon> Bajo
           </p>
-          <p class="text-2xl font-extrabold text-[#ed450d] mt-1">{{ lowCount }}</p>
+          <p class="text-2xl font-extrabold text-brand-orange mt-1">{{ lowCount }}</p>
         </div>
         <div class="bg-white rounded-2xl shadow p-4">
           <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide flex items-center gap-1">
@@ -78,17 +78,17 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
             <lucide-icon [img]="Search" class="h-5 w-5 text-gray-400"></lucide-icon>
           </div>
           <input [(ngModel)]="search" placeholder="Buscar ítem..."
-            class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+            class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
         </div>
         <select [(ngModel)]="categoryFilter"
-          class="border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+          class="border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
           <option value="">Todas las categorías</option>
           <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
         </select>
       </div>
 
       <!-- Cargando -->
-      <div *ngIf="!loaded" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-6">
+      <div *ngIf="!loaded" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 mt-6">
         <app-skeleton-card *ngFor="let _ of [1,2,3,4,5,6]" imageHeight="h-2" [showActions]="true" [showSecondAction]="true"></app-skeleton-card>
       </div>
 
@@ -101,7 +101,7 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
 
       <!-- Grid -->
       <div *ngIf="loaded && filtered.length > 0"
-           class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-6">
+           class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 mt-6">
         <div *ngFor="let item of filtered; let i = index"
              class="animate-fadeInUp" [class]="'stagger-' + (i % 8 + 1)">
           <app-inventory-item-card

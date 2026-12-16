@@ -29,12 +29,12 @@ import { InventoryItem } from '../../models/types';
           <span class="text-sm text-gray-400 font-medium mb-0.5">{{ item.unit }}</span>
         </div>
         <p class="text-xs text-gray-400 mt-1 flex items-center gap-1">
-          <lucide-icon *ngIf="isLow" [img]="AlertTriangle" class="h-3.5 w-3.5 text-[#ed450d]"></lucide-icon>
+          <lucide-icon *ngIf="isLow" [img]="AlertTriangle" class="h-3.5 w-3.5 text-brand-orange"></lucide-icon>
           Mínimo: {{ item.minQuantity }} {{ item.unit }}
         </p>
         <p *ngIf="item.cost > 0" class="text-xs text-gray-500 mt-1">
           Costo: <span class="font-semibold">\${{ item.cost.toFixed(2) }}</span>/{{ item.unit }}
-          <span *ngIf="item.yieldFactor < 100" class="text-[#ed450d]">
+          <span *ngIf="item.yieldFactor < 100" class="text-brand-orange">
             · real \${{ realCost.toFixed(2) }} ({{ item.yieldFactor }}% rend.)
           </span>
         </p>
@@ -47,7 +47,7 @@ import { InventoryItem } from '../../models/types';
             <lucide-icon [img]="Plus" class="h-4 w-4"></lucide-icon> Entrada
           </button>
           <button (click)="movement.emit('salida')"
-            class="flex items-center justify-center gap-1.5 bg-[#ed450d] hover:bg-[#ed450d]/90 text-white text-sm font-semibold py-2.5 rounded-xl press-effect transition-colors">
+            class="flex items-center justify-center gap-1.5 bg-brand-orange hover:bg-brand-orange/90 text-white text-sm font-semibold py-2.5 rounded-xl press-effect transition-colors">
             <lucide-icon [img]="Minus" class="h-4 w-4"></lucide-icon> Salida
           </button>
         </div>
@@ -114,13 +114,13 @@ export class InventoryItemCardComponent {
 
   get badgeClass(): string {
     if (this.isOut) return 'bg-red-500 text-white';
-    if (this.isLow) return 'bg-[#fac20a] text-[#2a23b8]';
+    if (this.isLow) return 'bg-brand-gold text-brand-indigo';
     return 'bg-green-500 text-white';
   }
 
   get accentClass(): string {
     if (this.isOut) return 'bg-red-500';
-    if (this.isLow) return 'bg-[#fac20a]';
+    if (this.isLow) return 'bg-brand-gold';
     return 'bg-green-500';
   }
 }

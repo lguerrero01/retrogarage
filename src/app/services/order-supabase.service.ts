@@ -32,7 +32,7 @@ export function dbOrderToOrder(o: DbOrder): Order {
     customer: {
       name: prefs.name ?? '',
       phone: prefs.phone ?? '',
-      table: String(o.table_number),
+      table: o.table_number > 0 ? String(o.table_number) : '',  // 0 = sin mesa
       notes: prefs.notes
     },
     items: o.items ?? [],

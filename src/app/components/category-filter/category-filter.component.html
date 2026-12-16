@@ -2,7 +2,7 @@
   <button
     (click)="onCategoryChange.emit('all')"
     [class]="selectedCategory === 'all'
-      ? 'bg-[#fac20a] text-[#2a23b8] shadow-lg'
+      ? 'bg-brand-gold text-brand-indigo shadow-lg'
       : 'bg-white text-gray-700 hover:bg-gray-50 shadow-md'"
     class="flex-shrink-0 px-5 py-2.5 rounded-full font-medium transition-colors whitespace-nowrap">
     Todos
@@ -11,7 +11,7 @@
     *ngFor="let category of categories; let i = index"
     (click)="onCategoryChange.emit(category)"
     [class]="selectedCategory === category
-      ? 'bg-[#fac20a] text-[#2a23b8] shadow-lg'
+      ? 'bg-brand-gold text-brand-indigo shadow-lg'
       : getColorClass(i) + ' text-white shadow-md'"
     class="flex-shrink-0 px-5 py-2.5 rounded-full font-medium transition-colors whitespace-nowrap">
     {{category}}

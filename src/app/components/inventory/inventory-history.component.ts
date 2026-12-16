@@ -13,7 +13,7 @@ import { InventoryService } from '../../services/inventory.service';
     <div class="fixed inset-0 bg-black/50 z-50 flex justify-end animate-fadeIn" (click)="close.emit()">
       <div class="bg-white w-full max-w-md h-full overflow-y-auto animate-slideInRight flex flex-col"
            (click)="$event.stopPropagation()">
-        <div class="flex items-center justify-between px-5 py-4 bg-gradient-to-br from-[#2a23b8] to-[#8624ce] text-white sticky top-0 z-10">
+        <div class="flex items-center justify-between px-5 py-4 bg-gradient-to-br from-brand-indigo to-brand-purple text-white sticky top-0 z-10">
           <div class="min-w-0">
             <h2 class="font-extrabold text-lg truncate">Historial</h2>
             <p class="text-xs text-white/70 truncate">{{ item ? item.name : 'Todos los ítems' }}</p>
@@ -25,9 +25,9 @@ import { InventoryService } from '../../services/inventory.service';
 
         <div class="p-4 flex gap-2 border-b border-gray-100">
           <input type="date" [(ngModel)]="fromDate" (change)="load()"
-            class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
+            class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-orange focus:border-transparent">
           <select [(ngModel)]="filterType"
-            class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
+            class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-orange focus:border-transparent">
             <option value="all">Todos</option>
             <option value="entrada">Entradas</option>
             <option value="salida">Salidas</option>
@@ -56,7 +56,7 @@ import { InventoryService } from '../../services/inventory.service';
                 {{ m.type }} · {{ m.quantity }}
               </p>
               <p class="text-xs text-gray-400 truncate">{{ m.reason || 'Sin motivo' }}</p>
-              <p *ngIf="m.responsible" class="text-[11px] text-[#ed450d] font-semibold truncate">Responsable: {{ m.responsible }}</p>
+              <p *ngIf="m.responsible" class="text-[11px] text-brand-orange font-semibold truncate">Responsable: {{ m.responsible }}</p>
             </div>
             <span class="text-[11px] text-gray-400 flex-shrink-0">{{ m.createdAt | date:'dd/MM HH:mm' }}</span>
           </div>
@@ -110,6 +110,6 @@ export class InventoryHistoryComponent implements OnInit {
   }
 
   iconBg(t: InventoryMovementType): string {
-    return t === 'entrada' ? 'bg-green-500' : t === 'salida' ? 'bg-[#ed450d]' : 'bg-[#8624ce]';
+    return t === 'entrada' ? 'bg-green-500' : t === 'salida' ? 'bg-brand-orange' : 'bg-brand-purple';
   }
 }

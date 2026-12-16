@@ -21,7 +21,7 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule],
   template: `
-    <div class="max-w-2xl mx-auto px-4 pt-4 pb-32">
+    <div class="page max-lg:pb-28">
 
       <button (click)="back()" class="flex items-center gap-1.5 text-gray-500 font-semibold text-sm mb-4 press-effect">
         <lucide-icon [img]="ArrowLeft" class="h-4 w-4"></lucide-icon>Mapa de mesas
@@ -33,8 +33,11 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
       </div>
 
       <ng-container *ngIf="session as sess">
+      <div class="lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start">
+        <!-- Resumen + acciones: columna fija a la derecha en escritorio -->
+        <aside class="lg:order-2 lg:sticky-under-header">
         <!-- Cabecera -->
-        <div class="bg-gradient-to-r from-[#2a23b8] to-[#8624ce] text-white rounded-3xl p-5 mb-4">
+        <div class="bg-gradient-to-r from-brand-indigo to-brand-purple text-white rounded-3xl p-5 mb-4">
           <div class="flex items-center justify-between">
             <div>
               <h1 class="text-2xl font-black">{{ tableLabel }}</h1>
@@ -59,18 +62,25 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
           </div>
         </div>
 
+        <div class="hidden lg:block">
+          <ng-container *ngTemplateOutlet="actions; context: { $implicit: sess }"></ng-container>
+        </div>
+        </aside>
+
+        <div class="lg:col-span-2 lg:order-1">
         <!-- Rondas -->
         <div *ngIf="rounds.length === 0" class="text-center py-10 text-gray-400 bg-gray-50 rounded-2xl mb-4">
           <p class="font-semibold">Aún no hay pedidos en esta cuenta.</p>
           <p class="text-sm">Toca “Agregar pedido” para tomar la primera ronda.</p>
         </div>
 
-        <div *ngFor="let round of rounds; let i = index" class="bg-white border border-gray-100 rounded-2xl p-4 mb-3 shadow-sm">
+        <div class="grid gap-3 xl:grid-cols-2 xl:items-start">
+        <div *ngFor="let round of rounds; let i = index" class="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm">
           <div class="flex items-center justify-between mb-2">
             <span class="text-xs font-bold text-gray-500 uppercase">Ronda {{ i + 1 }} · {{ round.timestamp | date:'HH:mm' }}</span>
             <div class="flex items-center gap-2">
               <button (click)="openMove(round)"
-                      class="flex items-center gap-1 text-[11px] font-bold text-[#2a23b8] bg-[#2a23b8]/10 px-2 py-0.5 rounded-full press-effect">
+                      class="flex items-center gap-1 text-[11px] font-bold text-brand-indigo bg-brand-indigo/10 px-2 py-0.5 rounded-full press-effect">
                 <lucide-icon [img]="ArrowRightLeft" class="h-3 w-3"></lucide-icon>Mover
               </button>
               <button (click)="openVoid(round)"
@@ -88,19 +98,28 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
             <span>Subtotal ronda</span><span>\${{ round.total.toFixed(2) }}</span>
           </div>
         </div>
+        </div>
+        </div>
+      </div>
       </ng-container>
     </div>
 
     <!-- Barra de acciones -->
     <div *ngIf="session as sess"
-         class="fixed bottom-16 lg:bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-gray-100 p-3">
-      <div class="max-w-2xl mx-auto flex flex-wrap gap-2">
+         class="lg:hidden fixed bottom-16 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-gray-100 p-3">
+      <div class="max-w-2xl mx-auto">
+        <ng-container *ngTemplateOutlet="actions; context: { $implicit: sess }"></ng-container>
+      </div>
+    </div>
+
+    <ng-template #actions let-sess>
+      <div class="flex flex-wrap gap-2">
         <button (click)="addRound(sess)"
-                class="flex-1 min-w-[45%] flex items-center justify-center gap-1.5 py-3 rounded-xl bg-[#ed450d] text-white font-bold press-effect">
+                class="flex-1 min-w-[45%] flex items-center justify-center gap-1.5 py-3 rounded-xl bg-brand-orange text-white font-bold press-effect">
           <lucide-icon [img]="Plus" class="h-5 w-5"></lucide-icon>Agregar pedido
         </button>
         <button (click)="openSplit()" [disabled]="rounds.length === 0"
-                class="flex-1 min-w-[45%] flex items-center justify-center gap-1.5 py-3 rounded-xl bg-[#2a23b8] text-white font-bold press-effect disabled:opacity-50">
+                class="flex-1 min-w-[45%] flex items-center justify-center gap-1.5 py-3 rounded-xl bg-brand-indigo text-white font-bold press-effect disabled:opacity-50">
           <lucide-icon [img]="Split" class="h-5 w-5"></lucide-icon>Dividir
         </button>
         <button *ngIf="sess.status === 'open'" (click)="requestBill(sess)" [disabled]="working"
@@ -112,7 +131,7 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
           <lucide-icon [img]="Wallet" class="h-5 w-5"></lucide-icon>Cobrar
         </button>
       </div>
-    </div>
+    </ng-template>
 
     <!-- Modal: mover ronda a otra mesa -->
     <div *ngIf="movingOrder" (click)="movingOrder = null"
@@ -153,10 +172,10 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
         <div class="flex flex-wrap gap-2 mb-3">
           <button *ngFor="let r of voidReasons" (click)="voidReason = r"
                   class="text-xs font-bold px-3 py-1.5 rounded-full press-effect"
-                  [class]="voidReason === r ? 'bg-[#ed450d] text-white' : 'bg-gray-100 text-gray-600'">{{ r }}</button>
+                  [class]="voidReason === r ? 'bg-brand-orange text-white' : 'bg-gray-100 text-gray-600'">{{ r }}</button>
         </div>
         <input [(ngModel)]="voidReason" placeholder="Motivo…"
-               class="w-full mb-4 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#ed450d] outline-none font-semibold">
+               class="w-full mb-4 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-brand-orange outline-none font-semibold">
         <button (click)="confirmVoid()" [disabled]="!voidReason.trim() || working"
                 class="w-full py-3 rounded-xl bg-red-600 text-white font-bold press-effect disabled:opacity-50">
           {{ working ? 'Anulando…' : 'Anular ronda' }}
@@ -181,16 +200,16 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
         <div class="flex gap-2 mb-3">
           <button *ngFor="let p of [0,10,15]" (click)="tipMode = p"
                   class="flex-1 py-2 rounded-xl text-sm font-bold press-effect"
-                  [class]="tipMode === p ? 'bg-[#2a23b8] text-white' : 'bg-gray-100 text-gray-600'">
+                  [class]="tipMode === p ? 'bg-brand-indigo text-white' : 'bg-gray-100 text-gray-600'">
             {{ p === 0 ? 'Sin' : p + '%' }}
           </button>
           <button (click)="tipMode = 'custom'"
                   class="flex-1 py-2 rounded-xl text-sm font-bold press-effect"
-                  [class]="tipMode === 'custom' ? 'bg-[#2a23b8] text-white' : 'bg-gray-100 text-gray-600'">Otro</button>
+                  [class]="tipMode === 'custom' ? 'bg-brand-indigo text-white' : 'bg-gray-100 text-gray-600'">Otro</button>
         </div>
         <input *ngIf="tipMode === 'custom'" type="number" min="0" step="0.5" [(ngModel)]="tipCustom"
                placeholder="Propina en $"
-               class="w-full mb-3 px-3 py-2 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+               class="w-full mb-3 px-3 py-2 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none font-semibold">
 
         <!-- Totales -->
         <div class="bg-gray-50 rounded-2xl p-4 mb-4 space-y-1">
@@ -211,9 +230,9 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
             <span class="text-sm font-semibold text-gray-700 w-32 flex-shrink-0">{{ m.label }}</span>
             <input type="number" min="0" step="0.01" [(ngModel)]="payInput[m.key]"
                    [disabled]="m.cur === 'bs' && !currency.hasRate()"
-                   class="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-gray-100 focus:border-[#ed450d] outline-none font-semibold disabled:bg-gray-100">
+                   class="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-gray-100 focus:border-brand-orange outline-none font-semibold disabled:bg-gray-100">
             <button (click)="fillRemaining(m.key)" [disabled]="m.cur === 'bs' && !currency.hasRate()"
-                    class="text-[11px] font-bold text-[#2a23b8] bg-[#2a23b8]/10 px-2 py-1.5 rounded-lg flex-shrink-0 disabled:opacity-40">Resto</button>
+                    class="text-[11px] font-bold text-brand-indigo bg-brand-indigo/10 px-2 py-1.5 rounded-lg flex-shrink-0 disabled:opacity-40">Resto</button>
           </div>
         </div>
 
@@ -233,10 +252,10 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
         <div class="flex items-center gap-2 mt-4 mb-2">
           <button (click)="facturaIva = true"
                   class="flex-1 py-2 rounded-xl text-xs font-bold press-effect"
-                  [class]="facturaIva ? 'bg-[#2a23b8] text-white' : 'bg-gray-100 text-gray-600'">Con IVA</button>
+                  [class]="facturaIva ? 'bg-brand-indigo text-white' : 'bg-gray-100 text-gray-600'">Con IVA</button>
           <button (click)="facturaIva = false"
                   class="flex-1 py-2 rounded-xl text-xs font-bold press-effect"
-                  [class]="!facturaIva ? 'bg-[#2a23b8] text-white' : 'bg-gray-100 text-gray-600'">Sin IVA</button>
+                  [class]="!facturaIva ? 'bg-brand-indigo text-white' : 'bg-gray-100 text-gray-600'">Sin IVA</button>
           <button (click)="printFactura()"
                   class="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold press-effect">
             <lucide-icon [img]="Printer" class="h-4 w-4"></lucide-icon>Factura
@@ -253,12 +272,12 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
           <p class="text-xs font-bold text-gray-500 uppercase mb-2">O cobrar a la cuenta (fiado)</p>
           <div class="flex gap-2">
             <select [(ngModel)]="selectedCreditId"
-                    class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none text-sm">
+                    class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none text-sm">
               <option value="">Elegir cliente…</option>
               <option *ngFor="let c of creditCustomers" [value]="c.id">{{ c.name }} (debe \${{ c.balance.toFixed(2) }})</option>
             </select>
             <button (click)="payToAccount(session!)" [disabled]="!selectedCreditId || working"
-                    class="bg-[#ed450d] text-white font-bold px-4 rounded-xl press-effect disabled:opacity-50 text-sm">A la cuenta</button>
+                    class="bg-brand-orange text-white font-bold px-4 rounded-xl press-effect disabled:opacity-50 text-sm">A la cuenta</button>
           </div>
         </div>
         <button (click)="showCobro = false; closeSession(session!)" [disabled]="working"
@@ -285,7 +304,7 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
               <div class="flex gap-1">
                 <button *ngFor="let i of accountIndexes" (click)="assign(u, i)"
                         class="h-7 w-7 rounded-full text-xs font-black press-effect"
-                        [class]="u.acct === i ? 'bg-[#2a23b8] text-white' : 'bg-gray-200 text-gray-500'">
+                        [class]="u.acct === i ? 'bg-brand-indigo text-white' : 'bg-gray-200 text-gray-500'">
                   {{ i + 1 }}
                 </button>
               </div>
@@ -293,14 +312,14 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
           </div>
         </div>
         <button (click)="addAccount()" [disabled]="splitAccounts >= 8"
-                class="mt-3 text-sm font-bold text-[#2a23b8] disabled:opacity-40">+ Agregar cuenta</button>
+                class="mt-3 text-sm font-bold text-brand-indigo disabled:opacity-40">+ Agregar cuenta</button>
 
         <!-- Resumen por cuenta -->
         <div class="grid grid-cols-2 gap-2 mt-5">
           <div *ngFor="let i of accountIndexes" class="border-2 border-gray-100 rounded-xl p-3">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold text-gray-500 uppercase">Cuenta {{ i + 1 }}</span>
-              <span class="text-lg font-black text-[#ed450d]">\${{ accountTotal(i).toFixed(2) }}</span>
+              <span class="text-lg font-black text-brand-orange">\${{ accountTotal(i).toFixed(2) }}</span>
             </div>
             <div class="text-[11px] text-gray-400">
               {{ accountUnits(i).length }} ítem(s)
@@ -312,7 +331,7 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
 
       <div class="p-4 border-t border-gray-100 max-w-2xl mx-auto w-full flex gap-2">
         <button (click)="closeSplit()" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-700 font-bold press-effect">Volver</button>
-        <button (click)="printSplit()" class="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl bg-[#ed450d] text-white font-bold press-effect">
+        <button (click)="printSplit()" class="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl bg-brand-orange text-white font-bold press-effect">
           <lucide-icon [img]="Printer" class="h-5 w-5"></lucide-icon>Imprimir cuentas
         </button>
       </div>

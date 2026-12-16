@@ -43,10 +43,10 @@ import { CurrencyService } from '../../services/currency.service';
               <div class="flex gap-1">
                 <button type="button" (click)="currency = 'usd'"
                   class="flex-1 py-3 rounded-lg text-sm font-bold press-effect"
-                  [class]="currency === 'usd' ? 'bg-[#2a23b8] text-white' : 'bg-gray-100 text-gray-600'">USD</button>
+                  [class]="currency === 'usd' ? 'bg-brand-indigo text-white' : 'bg-gray-100 text-gray-600'">USD</button>
                 <button type="button" (click)="currency = 'bs'" [disabled]="!currencyService.hasRate()"
                   class="flex-1 py-3 rounded-lg text-sm font-bold press-effect disabled:opacity-40"
-                  [class]="currency === 'bs' ? 'bg-[#2a23b8] text-white' : 'bg-gray-100 text-gray-600'">Bs</button>
+                  [class]="currency === 'bs' ? 'bg-brand-indigo text-white' : 'bg-gray-100 text-gray-600'">Bs</button>
               </div>
             </div>
           </div>
@@ -67,7 +67,7 @@ import { CurrencyService } from '../../services/currency.service';
             <div class="flex justify-between text-gray-600">
               <span>Costo unitario</span><span class="font-bold">\${{ unitCostUsd.toFixed(4) }}/{{ item.unit }}</span>
             </div>
-            <div class="flex justify-between text-[#2a23b8] pt-1 border-t border-gray-200">
+            <div class="flex justify-between text-brand-indigo pt-1 border-t border-gray-200">
               <span>Nuevo costo promedio</span><span class="font-bold">\${{ newAvgCost.toFixed(4) }}</span>
             </div>
           </div>

@@ -24,16 +24,16 @@ interface StatusMeta {
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule],
   template: `
-    <div class="max-w-5xl mx-auto px-4 pt-4 pb-28">
+    <div class="page">
 
       <!-- Encabezado -->
       <div class="flex items-center justify-between gap-3 mb-4">
         <div class="flex items-center gap-2">
-          <lucide-icon [img]="LayoutGrid" class="h-6 w-6 text-[#2a23b8]"></lucide-icon>
+          <lucide-icon [img]="LayoutGrid" class="h-6 w-6 text-brand-indigo"></lucide-icon>
           <h1 class="text-xl font-black text-gray-900">Mapa de Mesas</h1>
         </div>
         <button *ngIf="isAdmin" (click)="openCreate()"
-                class="flex items-center gap-1.5 bg-[#2a23b8] text-white text-sm font-bold px-3 py-2 rounded-xl press-effect">
+                class="flex items-center gap-1.5 bg-brand-indigo text-white text-sm font-bold px-3 py-2 rounded-xl press-effect">
           <lucide-icon [img]="Plus" class="h-4 w-4"></lucide-icon>
           Mesa
         </button>
@@ -47,7 +47,7 @@ interface StatusMeta {
       </div>
 
       <!-- Cargando -->
-      <div *ngIf="!loaded" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+      <div *ngIf="!loaded" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
         <div *ngFor="let n of [1,2,3,4,5,6]" class="h-28 rounded-2xl bg-gray-100 animate-pulse"></div>
       </div>
 
@@ -60,7 +60,7 @@ interface StatusMeta {
 
       <!-- Grilla -->
       <div *ngIf="loaded && tables.length > 0"
-           class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+           class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
         <button *ngFor="let t of tables" (click)="openTable(t)"
                 class="relative h-28 rounded-2xl border-2 press-effect flex flex-col items-center justify-center gap-1 transition-colors"
                 [class]="meta(t.status).tile">
@@ -108,12 +108,12 @@ interface StatusMeta {
             </div>
             <div class="flex items-baseline justify-between">
               <span class="text-sm font-semibold text-gray-700">{{ sess.customerName || 'Sin nombre' }} · {{ sess.guestCount }} pers.</span>
-              <span class="text-2xl font-black text-[#ed450d]">\${{ liveTotal(sess.id).toFixed(2) }}</span>
+              <span class="text-2xl font-black text-brand-orange">\${{ liveTotal(sess.id).toFixed(2) }}</span>
             </div>
           </div>
 
           <button (click)="goToSession(sess)"
-                  class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#2a23b8] text-white font-bold press-effect mb-2">
+                  class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-brand-indigo text-white font-bold press-effect mb-2">
             <lucide-icon [img]="Receipt" class="h-5 w-5"></lucide-icon>Ver cuenta / Agregar pedido
           </button>
           <button (click)="startMerge(selected)"
@@ -124,11 +124,11 @@ interface StatusMeta {
 
         <!-- MESA UNIDA -->
         <ng-container *ngIf="isMerged(selected)">
-          <div class="bg-[#2a23b8]/5 rounded-2xl p-4 mb-3 flex items-center gap-2 text-sm font-bold text-[#2a23b8]">
+          <div class="bg-brand-indigo/5 rounded-2xl p-4 mb-3 flex items-center gap-2 text-sm font-bold text-brand-indigo">
             <lucide-icon [img]="Link2" class="h-4 w-4"></lucide-icon> Unida a {{ primaryLabel(selected) }}
           </div>
           <button (click)="goToPrimary(selected)"
-                  class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#2a23b8] text-white font-bold press-effect mb-2">
+                  class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-brand-indigo text-white font-bold press-effect mb-2">
             <lucide-icon [img]="Receipt" class="h-5 w-5"></lucide-icon>Ver cuenta del grupo
           </button>
           <button (click)="separar(selected)"
@@ -144,16 +144,16 @@ interface StatusMeta {
             <div class="flex-1">
               <label class="block text-[11px] font-semibold text-gray-500 mb-1">Comensales</label>
               <input type="number" min="1" [(ngModel)]="openGuests"
-                     class="w-full px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+                     class="w-full px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none font-semibold">
             </div>
             <div class="flex-[2]">
               <label class="block text-[11px] font-semibold text-gray-500 mb-1">Cliente (opcional)</label>
               <input [(ngModel)]="openName" placeholder="Nombre"
-                     class="w-full px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+                     class="w-full px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none font-semibold">
             </div>
           </div>
           <button (click)="openSessionFlow()" [disabled]="working"
-                  class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#ed450d] text-white font-bold press-effect disabled:opacity-50 mb-2">
+                  class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-brand-orange text-white font-bold press-effect disabled:opacity-50 mb-2">
             <lucide-icon [img]="ChefHat" class="h-5 w-5"></lucide-icon>
             {{ working ? 'Abriendo…' : 'Abrir y tomar pedido' }}
           </button>
@@ -230,18 +230,18 @@ interface StatusMeta {
 
         <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Nombre / Número</label>
         <input [(ngModel)]="editing.label" placeholder="Mesa 1"
-               class="w-full mb-3 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+               class="w-full mb-3 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none font-semibold">
 
         <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Zona</label>
         <input [(ngModel)]="editing.zone" placeholder="Salón / Terraza / Barra"
-               class="w-full mb-3 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+               class="w-full mb-3 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none font-semibold">
 
         <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Capacidad</label>
         <input type="number" min="1" [(ngModel)]="editing.capacity"
-               class="w-full mb-5 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+               class="w-full mb-5 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none font-semibold">
 
         <button (click)="saveTable()" [disabled]="!editing.label?.trim() || saving"
-                class="w-full py-3 rounded-xl bg-[#2a23b8] text-white font-bold press-effect disabled:opacity-50">
+                class="w-full py-3 rounded-xl bg-brand-indigo text-white font-bold press-effect disabled:opacity-50">
           {{ saving ? 'Guardando…' : 'Guardar' }}
         </button>
       </div>

@@ -14,9 +14,9 @@ import { ToastService } from '../../services/toast.service';
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule],
   template: `
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 py-6 page-with-bottom-nav">
+  <div class="page">
     <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 flex items-center gap-2 animate-fadeInUp">
-      <lucide-icon [img]="ClipboardList" class="h-7 w-7 text-[#2a23b8]"></lucide-icon>
+      <lucide-icon [img]="ClipboardList" class="h-7 w-7 text-brand-indigo"></lucide-icon>
       Mis pedidos
     </h1>
 
@@ -25,7 +25,7 @@ import { ToastService } from '../../services/toast.service';
       <p class="font-semibold">Aún no has hecho pedidos</p>
     </div>
 
-    <div class="space-y-4 mt-6">
+    <div class="card-grid mt-6">
       <div *ngFor="let o of orders; let i = index"
            class="bg-white rounded-2xl shadow-lg overflow-hidden animate-fadeInUp" [class]="'stagger-' + (i % 8 + 1)">
         <div class="h-1.5" [class]="accent(o)"></div>
@@ -42,7 +42,7 @@ import { ToastService } from '../../services/toast.service';
           </div>
 
           <div class="mt-3 text-sm text-gray-500">
-            {{ o.items.length }} ítem(s) · <strong class="text-[#ed450d]">\${{ o.total.toFixed(2) }}</strong>
+            {{ o.items.length }} ítem(s) · <strong class="text-brand-orange">\${{ o.total.toFixed(2) }}</strong>
             <span *ngIf="o.deliveryFee" class="text-xs text-gray-400">(incl. envío \${{ o.deliveryFee.toFixed(2) }})</span>
           </div>
 
@@ -50,7 +50,7 @@ import { ToastService } from '../../services/toast.service';
           <div class="mt-4 flex items-center gap-1">
             <ng-container *ngFor="let s of steps; let last = last">
               <div class="flex-1 h-1.5 rounded-full transition-colors"
-                   [class]="stepIndex(o) >= s.idx ? 'bg-[#2a23b8]' : 'bg-gray-200'"></div>
+                   [class]="stepIndex(o) >= s.idx ? 'bg-brand-indigo' : 'bg-gray-200'"></div>
             </ng-container>
           </div>
           <p class="text-xs text-gray-400 mt-1.5">{{ stepHint(o) }}</p>
@@ -61,14 +61,14 @@ import { ToastService } from '../../services/toast.service';
               <lucide-icon [img]="XCircle" class="h-4 w-4"></lucide-icon> Pago rechazado — vuelve a enviar el comprobante
             </p>
             <input [(ngModel)]="refMap[o.id]" placeholder="Número de referencia"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-orange focus:border-transparent">
             <label class="flex items-center justify-center gap-2 cursor-pointer bg-white border-2 border-dashed border-gray-300 rounded-lg py-2.5 text-sm text-gray-600">
               <lucide-icon [img]="Upload" class="h-4 w-4"></lucide-icon>
               <span>{{ fileMap[o.id]?.name || 'Subir comprobante' }}</span>
               <input type="file" accept="image/*" class="hidden" (change)="pickFile(o.id, $event)">
             </label>
             <button (click)="resend(o)" [disabled]="!fileMap[o.id] || !refMap[o.id] || busyId === o.id"
-              class="w-full bg-[#ed450d] text-white py-2.5 rounded-lg font-bold text-sm press-effect disabled:opacity-50">
+              class="w-full bg-brand-orange text-white py-2.5 rounded-lg font-bold text-sm press-effect disabled:opacity-50">
               {{ busyId === o.id ? 'Enviando...' : 'Reenviar comprobante' }}
             </button>
           </div>
@@ -147,16 +147,16 @@ export class MyOrdersViewComponent implements OnInit, OnDestroy {
 
   badge(o: Order): string {
     if (o.paymentStatus === 'rejected' || o.status === 'cancelled') return 'bg-red-500 text-white';
-    if (o.paymentStatus === 'in-review' || o.paymentStatus === 'pending-proof') return 'bg-[#fac20a] text-[#2a23b8]';
+    if (o.paymentStatus === 'in-review' || o.paymentStatus === 'pending-proof') return 'bg-brand-gold text-brand-indigo';
     if (o.status === 'completed') return 'bg-green-500 text-white';
-    return 'bg-[#2a23b8] text-white';
+    return 'bg-brand-indigo text-white';
   }
 
   accent(o: Order): string {
     if (o.paymentStatus === 'rejected' || o.status === 'cancelled') return 'bg-red-500';
-    if (o.paymentStatus === 'in-review' || o.paymentStatus === 'pending-proof') return 'bg-[#fac20a]';
+    if (o.paymentStatus === 'in-review' || o.paymentStatus === 'pending-proof') return 'bg-brand-gold';
     if (o.status === 'completed') return 'bg-green-500';
-    return 'bg-[#2a23b8]';
+    return 'bg-brand-indigo';
   }
 
   pickFile(id: string, e: Event): void {

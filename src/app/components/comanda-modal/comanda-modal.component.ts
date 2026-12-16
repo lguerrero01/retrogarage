@@ -18,7 +18,7 @@ import { KitchenComandaService } from '../../services/kitchen-comanda.service';
       <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[90vh]
                   overflow-hidden flex flex-col animate-scaleIn">
 
-        <div class="bg-gradient-to-r from-[#2a23b8] to-[#8624ce] text-white px-5 py-3
+        <div class="bg-gradient-to-r from-brand-indigo to-brand-purple text-white px-5 py-3
                     flex items-center justify-between">
           <div class="flex items-center space-x-2">
             <lucide-icon [img]="ChefHat" class="h-5 w-5"></lucide-icon>
@@ -112,7 +112,7 @@ import { KitchenComandaService } from '../../services/kitchen-comanda.service';
 
         <div class="p-4 border-t bg-white space-y-2">
           <button *ngIf="stations().length > 1" (click)="printByStation()"
-                  class="w-full py-2.5 rounded-xl bg-[#2a23b8] hover:bg-[#2a23b8]/90
+                  class="w-full py-2.5 rounded-xl bg-brand-indigo hover:bg-brand-indigo/90
                          text-white font-bold text-sm transition-colors
                          flex items-center justify-center space-x-2">
             <lucide-icon [img]="Printer" class="h-4 w-4"></lucide-icon>
@@ -125,7 +125,7 @@ import { KitchenComandaService } from '../../services/kitchen-comanda.service';
               Cerrar
             </button>
             <button (click)="print()"
-                    class="flex-1 py-2.5 rounded-xl bg-[#ed450d] hover:bg-[#ed450d]/90
+                    class="flex-1 py-2.5 rounded-xl bg-brand-orange hover:bg-brand-orange/90
                            text-white font-bold text-sm transition-colors
                            flex items-center justify-center space-x-2">
               <lucide-icon [img]="Printer" class="h-4 w-4"></lucide-icon>

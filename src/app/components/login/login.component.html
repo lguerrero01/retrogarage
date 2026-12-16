@@ -3,7 +3,7 @@
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
 
     <!-- Header -->
-    <div class="bg-gradient-to-r from-[#2a23b8] to-[#8624ce] text-white p-8 text-center relative">
+    <div class="bg-gradient-to-r from-brand-indigo to-brand-purple text-white p-8 text-center relative">
       <button (click)="closeModal()"
               class="absolute top-3 right-3 text-white/70 hover:text-white p-1.5 rounded-lg transition-colors">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -32,7 +32,7 @@
               [(ngModel)]="email"
               name="email"
               required
-              class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2a23b8] focus:border-transparent transition-colors"
+              class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-indigo focus:border-transparent transition-colors"
               placeholder="Ingresa tu correo"
             />
           </div>
@@ -52,7 +52,7 @@
               [(ngModel)]="password"
               name="password"
               required
-              class="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2a23b8] focus:border-transparent transition-colors"
+              class="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-indigo focus:border-transparent transition-colors"
               placeholder="Ingresa tu contraseña"
             />
             <button
@@ -73,7 +73,7 @@
         <button
           type="submit"
           [disabled]="isLoading"
-          class="w-full bg-gradient-to-r from-[#2a23b8] to-[#8624ce] hover:from-[#2a23b8]/90 hover:to-[#8624ce]/90 text-white py-3 rounded-lg font-bold transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+          class="w-full bg-gradient-to-r from-brand-indigo to-brand-purple hover:from-brand-indigo/90 hover:to-brand-purple/90 text-white py-3 rounded-lg font-bold transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
           <span *ngIf="!isLoading">Iniciar Sesión</span>
           <span *ngIf="isLoading" class="flex items-center justify-center">
             <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -89,10 +89,10 @@
 </div>
 
 <!-- Full Screen Login -->
-<div *ngIf="!isModal" class="min-h-screen bg-gradient-to-br from-[#2a23b8] to-[#8624ce] flex items-center justify-center p-4">
+<div *ngIf="!isModal" class="min-h-screen bg-gradient-to-br from-brand-indigo to-brand-purple flex items-center justify-center p-4">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
     <!-- Header -->
-    <div class="bg-gradient-to-r from-[#2a23b8] to-[#8624ce] text-white p-8 text-center">
+    <div class="bg-gradient-to-r from-brand-indigo to-brand-purple text-white p-8 text-center">
       <lucide-icon [img]="ChefHat" class="h-16 w-16 mx-auto mb-4"></lucide-icon>
       <h1 class="text-2xl font-bold mb-2">Retro Garage</h1>
       <p class="opacity-90">Panel de Administración</p>
@@ -115,7 +115,7 @@
               [(ngModel)]="email"
               name="email"
               required
-              class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2a23b8] focus:border-transparent transition-colors"
+              class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-indigo focus:border-transparent transition-colors"
               placeholder="Ingresa tu correo"
             />
           </div>
@@ -135,7 +135,7 @@
               [(ngModel)]="password"
               name="password"
               required
-              class="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2a23b8] focus:border-transparent transition-colors"
+              class="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-indigo focus:border-transparent transition-colors"
               placeholder="Ingresa tu contraseña"
             />
             <button
@@ -156,7 +156,7 @@
         <button
           type="submit"
           [disabled]="isLoading"
-          class="w-full bg-gradient-to-r from-[#2a23b8] to-[#8624ce] hover:from-[#2a23b8]/90 hover:to-[#8624ce]/90 text-white py-3 rounded-lg font-bold transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+          class="w-full bg-gradient-to-r from-brand-indigo to-brand-purple hover:from-brand-indigo/90 hover:to-brand-purple/90 text-white py-3 rounded-lg font-bold transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
           <span *ngIf="!isLoading">Iniciar Sesión</span>
           <span *ngIf="isLoading" class="flex items-center justify-center">
             <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

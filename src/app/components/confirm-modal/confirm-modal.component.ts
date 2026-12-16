@@ -20,7 +20,7 @@ import { ConfirmDialogService, ConfirmDialogOptions } from '../../services/confi
                   animate-scaleIn">
 
         <!-- Top accent bar -->
-        <div [class]="'h-1.5 w-full ' + (dialog.danger ? 'bg-red-500' : 'bg-[#2a23b8]')"></div>
+        <div [class]="'h-1.5 w-full ' + (dialog.danger ? 'bg-red-500' : 'bg-brand-indigo')"></div>
 
         <div class="p-6">
           <h2 class="text-lg font-bold text-gray-900 mb-2">{{ dialog.title }}</h2>
@@ -39,7 +39,7 @@ import { ConfirmDialogService, ConfirmDialogOptions } from '../../services/confi
             [class]="'flex-1 py-2.5 rounded-xl text-white font-bold text-sm transition-colors ' +
                      (dialog.danger
                        ? 'bg-red-500 hover:bg-red-600'
-                       : 'bg-[#2a23b8] hover:bg-[#2a23b8]/90')">
+                       : 'bg-brand-indigo hover:bg-brand-indigo/90')">
             {{ dialog.confirmText || 'Confirmar' }}
           </button>
         </div>

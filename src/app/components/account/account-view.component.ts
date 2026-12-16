@@ -15,9 +15,9 @@ import { Router } from '@angular/router';
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule],
   template: `
-  <div class="max-w-2xl mx-auto px-4 sm:px-6 py-6 page-with-bottom-nav space-y-6">
+  <div class="page page-narrow space-y-6">
     <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 flex items-center gap-2 animate-fadeInUp">
-      <lucide-icon [img]="User" class="h-7 w-7 text-[#2a23b8]"></lucide-icon>
+      <lucide-icon [img]="User" class="h-7 w-7 text-brand-indigo"></lucide-icon>
       Mi cuenta
     </h1>
 
@@ -27,9 +27,9 @@ import { Router } from '@angular/router';
       <label class="block text-sm font-semibold text-gray-700 mb-1">Nombre</label>
       <div class="flex gap-2">
         <input [(ngModel)]="name"
-          class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+          class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
         <button (click)="saveName()" [disabled]="savingName || !name.trim()"
-          class="flex items-center gap-1.5 bg-[#2a23b8] hover:bg-[#2a23b8]/90 text-white px-4 rounded-lg font-semibold press-effect disabled:opacity-50">
+          class="flex items-center gap-1.5 bg-brand-indigo hover:bg-brand-indigo/90 text-white px-4 rounded-lg font-semibold press-effect disabled:opacity-50">
           <lucide-icon [img]="Save" class="h-4 w-4"></lucide-icon>
         </button>
       </div>
@@ -40,7 +40,7 @@ import { Router } from '@angular/router';
     <div class="bg-white rounded-2xl shadow-lg p-5 animate-fadeInUp stagger-2">
       <div class="flex items-center justify-between mb-3">
         <p class="text-xs font-bold text-gray-400 uppercase tracking-wide">Direcciones de entrega</p>
-        <button (click)="startAdd()" class="flex items-center gap-1 text-sm font-semibold text-[#2a23b8]">
+        <button (click)="startAdd()" class="flex items-center gap-1 text-sm font-semibold text-brand-indigo">
           <lucide-icon [img]="Plus" class="h-4 w-4"></lucide-icon> Agregar
         </button>
       </div>
@@ -52,16 +52,16 @@ import { Router } from '@angular/router';
       <div class="space-y-2">
         <div *ngFor="let a of addresses"
              class="flex items-start gap-3 bg-gray-50 rounded-xl p-3">
-          <lucide-icon [img]="MapPin" class="h-4 w-4 text-[#ed450d] mt-0.5 flex-shrink-0"></lucide-icon>
+          <lucide-icon [img]="MapPin" class="h-4 w-4 text-brand-orange mt-0.5 flex-shrink-0"></lucide-icon>
           <div class="min-w-0 flex-1 text-sm">
             <p class="font-semibold text-gray-800">
               {{ a.label || 'Dirección' }}
-              <span *ngIf="a.isDefault" class="ml-1 text-[10px] bg-[#2a23b8] text-white px-1.5 py-0.5 rounded-full">Principal</span>
+              <span *ngIf="a.isDefault" class="ml-1 text-[10px] bg-brand-indigo text-white px-1.5 py-0.5 rounded-full">Principal</span>
             </p>
             <p class="text-gray-500">{{ a.address }}</p>
             <p *ngIf="a.reference" class="text-gray-400 text-xs">{{ a.reference }}</p>
             <a *ngIf="a.mapUrl" [href]="a.mapUrl" target="_blank" rel="noopener"
-              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2a23b8] hover:underline mt-0.5">
+              class="inline-flex items-center gap-1 text-xs font-semibold text-brand-indigo hover:underline mt-0.5">
               <lucide-icon [img]="Navigation" class="h-3 w-3"></lucide-icon> Ver ubicación
             </a>
           </div>
@@ -72,29 +72,29 @@ import { Router } from '@angular/router';
 
       <div *ngIf="editing" class="mt-3 space-y-2 border-t border-gray-100 pt-3">
         <input [(ngModel)]="form.label" placeholder="Etiqueta (Casa, Trabajo...)"
-          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
+          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-orange focus:border-transparent">
         <input [(ngModel)]="form.address" placeholder="Dirección completa"
-          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
+          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-orange focus:border-transparent">
         <input [(ngModel)]="form.reference" placeholder="Punto de referencia"
-          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
+          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-orange focus:border-transparent">
         <input [(ngModel)]="form.phone" placeholder="Teléfono de contacto"
-          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
+          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-orange focus:border-transparent">
         <div class="flex gap-2">
           <input [(ngModel)]="form.mapUrl" placeholder="Link de ubicación (Google Maps)"
-            class="flex-1 min-w-0 px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ed450d] focus:border-transparent">
+            class="flex-1 min-w-0 px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-orange focus:border-transparent">
           <button type="button" (click)="shareLocation()" [disabled]="locating"
-            class="flex-shrink-0 px-3 rounded-lg border-2 border-[#2a23b8] text-[#2a23b8] font-semibold text-sm flex items-center gap-1 disabled:opacity-50 press-effect">
+            class="flex-shrink-0 px-3 rounded-lg border-2 border-brand-indigo text-brand-indigo font-semibold text-sm flex items-center gap-1 disabled:opacity-50 press-effect">
             <lucide-icon [img]="Navigation" class="h-4 w-4"></lucide-icon>
             {{ locating ? '...' : 'GPS' }}
           </button>
         </div>
         <label class="flex items-center gap-2 text-sm text-gray-500">
-          <input type="checkbox" [(ngModel)]="form.isDefault" class="accent-[#ed450d]"> Marcar como principal
+          <input type="checkbox" [(ngModel)]="form.isDefault" class="accent-brand-orange"> Marcar como principal
         </label>
         <div class="flex gap-2">
           <button (click)="editing = false" class="flex-1 py-2.5 rounded-lg bg-gray-100 text-gray-700 font-semibold press-effect">Cancelar</button>
           <button (click)="saveAddress()" [disabled]="!form.address.trim()"
-            class="flex-1 py-2.5 rounded-lg bg-[#2a23b8] text-white font-semibold press-effect disabled:opacity-50">Guardar</button>
+            class="flex-1 py-2.5 rounded-lg bg-brand-indigo text-white font-semibold press-effect disabled:opacity-50">Guardar</button>
         </div>
       </div>
     </div>

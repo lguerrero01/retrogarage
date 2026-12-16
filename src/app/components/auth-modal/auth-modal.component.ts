@@ -15,7 +15,7 @@ import { ToastService } from '../../services/toast.service';
     <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[95vh] overflow-y-auto animate-slideInUp sm:animate-scaleIn"
          (click)="$event.stopPropagation()">
 
-      <div class="bg-gradient-to-br from-[#2a23b8] to-[#8624ce] text-white px-6 py-5 relative">
+      <div class="bg-gradient-to-br from-brand-indigo to-brand-purple text-white px-6 py-5 relative">
         <button (click)="dismiss()" class="absolute top-3 right-3 p-1.5 hover:bg-white/15 rounded-lg press-effect">
           <lucide-icon [img]="X" class="h-5 w-5"></lucide-icon>
         </button>
@@ -28,12 +28,12 @@ import { ToastService } from '../../services/toast.service';
       <div class="flex border-b">
         <button (click)="tab = 'login'"
           class="flex-1 py-3 text-sm font-bold transition-colors"
-          [class]="tab === 'login' ? 'text-[#2a23b8] border-b-2 border-[#2a23b8]' : 'text-gray-400'">
+          [class]="tab === 'login' ? 'text-brand-indigo border-b-2 border-brand-indigo' : 'text-gray-400'">
           Ingresar
         </button>
         <button (click)="tab = 'signup'"
           class="flex-1 py-3 text-sm font-bold transition-colors"
-          [class]="tab === 'signup' ? 'text-[#2a23b8] border-b-2 border-[#2a23b8]' : 'text-gray-400'">
+          [class]="tab === 'signup' ? 'text-brand-indigo border-b-2 border-brand-indigo' : 'text-gray-400'">
           Crear cuenta
         </button>
       </div>
@@ -50,25 +50,25 @@ import { ToastService } from '../../services/toast.service';
           <div class="relative">
             <lucide-icon [img]="User" class="h-5 w-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
             <input [(ngModel)]="name" placeholder="Nombre completo"
-              class="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+              class="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
           </div>
           <div class="relative">
             <lucide-icon [img]="Phone" class="h-5 w-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
             <input [(ngModel)]="phone" placeholder="Teléfono" inputmode="tel"
-              class="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+              class="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
           </div>
         </ng-container>
 
         <div class="relative">
           <lucide-icon [img]="Mail" class="h-5 w-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
           <input [(ngModel)]="email" type="email" placeholder="Correo electrónico" autocomplete="email"
-            class="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+            class="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
         </div>
 
         <div class="relative">
           <lucide-icon [img]="Lock" class="h-5 w-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
           <input [(ngModel)]="password" [type]="showPwd ? 'text' : 'password'" placeholder="Contraseña"
-            class="w-full pl-12 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+            class="w-full pl-12 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
           <button (click)="showPwd = !showPwd" type="button"
             class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
             <lucide-icon [img]="showPwd ? EyeOff : Eye" class="h-5 w-5"></lucide-icon>
@@ -76,13 +76,13 @@ import { ToastService } from '../../services/toast.service';
         </div>
 
         <button (click)="submit()" [disabled]="loading"
-          class="w-full bg-[#ed450d] hover:bg-[#ed450d]/90 text-white py-3.5 rounded-xl font-bold press-effect transition-colors disabled:opacity-60">
+          class="w-full bg-brand-orange hover:bg-brand-orange/90 text-white py-3.5 rounded-xl font-bold press-effect transition-colors disabled:opacity-60">
           {{ loading ? 'Procesando...' : (tab === 'login' ? 'Ingresar' : 'Crear cuenta') }}
         </button>
 
         <p class="text-center text-xs text-gray-400">
           {{ tab === 'login' ? '¿No tienes cuenta?' : '¿Ya tienes cuenta?' }}
-          <button (click)="switchTab()" class="text-[#2a23b8] font-bold ml-1">
+          <button (click)="switchTab()" class="text-brand-indigo font-bold ml-1">
             {{ tab === 'login' ? 'Crear cuenta' : 'Ingresar' }}
           </button>
         </p>

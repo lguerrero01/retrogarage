@@ -49,6 +49,14 @@ export class OrderCardComponent {
     return this.order.orderType === 'delivery';
   }
 
+  /** "Mesa N", salvo sin mesa o si el nombre del cliente ya lo dice (pedidos de salón). */
+  get tableLabel(): string | null {
+    const table = this.order.customer.table;
+    if (!table) return null;
+    const label = `Mesa ${table}`;
+    return this.order.customer.name?.trim() === label ? null : label;
+  }
+
   /** Link a Google Maps: usa la ubicación compartida si existe, si no busca la dirección. */
   get mapsUrl(): string | null {
     const da = this.order.deliveryAddress;
@@ -75,11 +83,11 @@ export class OrderCardComponent {
       case 'awaiting-payment':
         return 'bg-amber-100 text-amber-800 border border-amber-300';
       case 'pending':
-        return 'bg-[#fac20a] text-[#2a23b8]';
+        return 'bg-brand-gold text-brand-indigo';
       case 'preparing':
-        return 'bg-[#ed450d] text-white';
+        return 'bg-brand-orange text-white';
       case 'ready':
-        return 'bg-[#8624ce] text-white';
+        return 'bg-brand-purple text-white';
       case 'completed':
         return 'bg-green-500 text-white';
       case 'cancelled':

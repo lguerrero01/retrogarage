@@ -10,18 +10,18 @@ import { AuditEntry } from '../../models/types';
   standalone: true,
   imports: [CommonModule, LucideAngularModule],
   template: `
-    <div class="max-w-2xl mx-auto px-4 pt-4 pb-28">
+    <div class="page">
       <div class="flex items-center justify-between mb-4">
         <div class="flex items-center gap-2">
-          <lucide-icon [img]="ShieldAlert" class="h-6 w-6 text-[#2a23b8]"></lucide-icon>
+          <lucide-icon [img]="ShieldAlert" class="h-6 w-6 text-brand-indigo"></lucide-icon>
           <h1 class="text-xl font-black text-gray-900">Auditoría</h1>
         </div>
-        <button (click)="reload()" class="flex items-center gap-1.5 text-sm font-bold text-[#2a23b8] press-effect">
+        <button (click)="reload()" class="flex items-center gap-1.5 text-sm font-bold text-brand-indigo press-effect">
           <lucide-icon [img]="RefreshCw" class="h-4 w-4" [class.animate-spin]="loading"></lucide-icon>Refrescar
         </button>
       </div>
 
-      <div *ngIf="loading" class="space-y-2">
+      <div *ngIf="loading" class="card-grid">
         <div *ngFor="let n of [1,2,3,4]" class="h-16 rounded-2xl bg-gray-100 animate-pulse"></div>
       </div>
 
@@ -30,7 +30,8 @@ import { AuditEntry } from '../../models/types';
         <p class="font-semibold">Sin eventos registrados.</p>
       </div>
 
-      <div *ngFor="let e of entries" class="bg-white border border-gray-100 rounded-2xl p-4 mb-2 shadow-sm">
+      <div class="card-grid">
+      <div *ngFor="let e of entries" class="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm">
         <div class="flex items-center justify-between mb-1">
           <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600">{{ label(e.action) }}</span>
           <span class="text-[11px] text-gray-400">{{ e.createdAt | date:'dd/MM/yy HH:mm' }}</span>
@@ -44,6 +45,7 @@ import { AuditEntry } from '../../models/types';
           <span *ngIf="e.details.total != null">Total \${{ (+e.details.total).toFixed(2) }}</span>
           <span *ngIf="itemsCount(e) as n"> · {{ n }} ítem(s)</span>
         </p>
+      </div>
       </div>
     </div>
 

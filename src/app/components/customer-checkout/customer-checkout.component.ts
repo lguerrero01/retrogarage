@@ -22,7 +22,7 @@ import { ToastService } from '../../services/toast.service';
     <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[95vh] overflow-y-auto animate-slideInUp sm:animate-scaleIn"
          (click)="$event.stopPropagation()">
 
-      <div class="bg-gradient-to-br from-[#2a23b8] to-[#8624ce] text-white px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+      <div class="bg-gradient-to-br from-brand-indigo to-brand-purple text-white px-6 py-4 flex items-center justify-between sticky top-0 z-10">
         <div class="flex items-center gap-2">
           <button *ngIf="step === 'pay'" (click)="step = 'type'" class="p-1 hover:bg-white/15 rounded-lg press-effect">
             <lucide-icon [img]="ArrowLeft" class="h-5 w-5"></lucide-icon>
@@ -44,13 +44,13 @@ import { ToastService } from '../../services/toast.service';
         <div class="grid grid-cols-2 gap-3">
           <button (click)="orderType = 'dine-in-customer'"
             class="flex flex-col items-center gap-2 py-4 rounded-xl border-2 font-bold text-sm press-effect transition-all"
-            [class]="orderType === 'dine-in-customer' ? 'border-[#2a23b8] bg-[#2a23b8]/5 text-[#2a23b8]' : 'border-gray-200 text-gray-500'">
+            [class]="orderType === 'dine-in-customer' ? 'border-brand-indigo bg-brand-indigo/5 text-brand-indigo' : 'border-gray-200 text-gray-500'">
             <lucide-icon [img]="Store" class="h-7 w-7"></lucide-icon>
             Comer en el local
           </button>
           <button (click)="deliveryOpen && (orderType = 'delivery')" [disabled]="!deliveryOpen"
             class="relative flex flex-col items-center gap-2 py-4 rounded-xl border-2 font-bold text-sm press-effect transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            [class]="orderType === 'delivery' ? 'border-[#ed450d] bg-[#ed450d]/5 text-[#ed450d]' : 'border-gray-200 text-gray-500'">
+            [class]="orderType === 'delivery' ? 'border-brand-orange bg-brand-orange/5 text-brand-orange' : 'border-gray-200 text-gray-500'">
             <lucide-icon [img]="Bike" class="h-7 w-7"></lucide-icon>
             A domicilio
             <span *ngIf="!deliveryOpen" class="absolute top-1 right-1 text-[10px] font-bold text-red-500 bg-red-50 rounded px-1">Cerrado</span>
@@ -60,9 +60,9 @@ import { ToastService } from '../../services/toast.service';
 
         <div class="space-y-3">
           <input [(ngModel)]="name" placeholder="Nombre"
-            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
           <input [(ngModel)]="phone" placeholder="Teléfono" inputmode="tel"
-            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
         </div>
 
         <div *ngIf="orderType === 'delivery'" class="space-y-3">
@@ -71,7 +71,7 @@ import { ToastService } from '../../services/toast.service';
           <div *ngIf="zones.length" class="space-y-1">
             <label class="text-xs font-semibold text-gray-500">Zona de reparto</label>
             <select [(ngModel)]="selectedZoneName" (ngModelChange)="onZoneChange()"
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+              class="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
               <option value="">Selecciona tu zona…</option>
               <option *ngFor="let z of zones" [value]="z.name">{{ z.name }} — \${{ z.fee.toFixed(2) }}</option>
             </select>
@@ -80,26 +80,26 @@ import { ToastService } from '../../services/toast.service';
           <div *ngFor="let a of addresses"
             (click)="selectAddress(a)"
             class="flex items-start gap-2 p-3 rounded-xl border-2 cursor-pointer press-effect transition-all"
-            [class]="selectedAddressId === a.id ? 'border-[#ed450d] bg-[#ed450d]/5' : 'border-gray-200'">
-            <lucide-icon [img]="MapPin" class="h-4 w-4 text-[#ed450d] mt-0.5 flex-shrink-0"></lucide-icon>
+            [class]="selectedAddressId === a.id ? 'border-brand-orange bg-brand-orange/5' : 'border-gray-200'">
+            <lucide-icon [img]="MapPin" class="h-4 w-4 text-brand-orange mt-0.5 flex-shrink-0"></lucide-icon>
             <div class="min-w-0 text-sm">
               <p class="font-semibold text-gray-800">{{ a.label || 'Dirección' }}</p>
               <p class="text-gray-500 truncate">{{ a.address }}</p>
             </div>
           </div>
           <button (click)="addingAddress = !addingAddress"
-            class="text-sm font-semibold text-[#2a23b8]">+ Usar otra dirección</button>
+            class="text-sm font-semibold text-brand-indigo">+ Usar otra dirección</button>
           <div *ngIf="addingAddress || addresses.length === 0" class="space-y-2">
             <input [(ngModel)]="newAddress.address" placeholder="Dirección completa"
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
             <input [(ngModel)]="newAddress.reference" placeholder="Punto de referencia (opcional)"
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
 
             <div class="flex gap-2">
               <input [(ngModel)]="newAddress.mapUrl" placeholder="Link de ubicación (Google Maps)"
-                class="flex-1 min-w-0 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+                class="flex-1 min-w-0 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
               <button type="button" (click)="shareLocation()" [disabled]="locating"
-                class="flex-shrink-0 px-3 rounded-lg border-2 border-[#2a23b8] text-[#2a23b8] font-semibold text-sm flex items-center gap-1 disabled:opacity-50 press-effect">
+                class="flex-shrink-0 px-3 rounded-lg border-2 border-brand-indigo text-brand-indigo font-semibold text-sm flex items-center gap-1 disabled:opacity-50 press-effect">
                 <lucide-icon [img]="Navigation" class="h-4 w-4"></lucide-icon>
                 {{ locating ? '...' : 'Mi ubicación' }}
               </button>
@@ -109,7 +109,7 @@ import { ToastService } from '../../services/toast.service';
             </p>
 
             <label class="flex items-center gap-2 text-sm text-gray-500">
-              <input type="checkbox" [(ngModel)]="saveAddress" class="accent-[#ed450d]"> Guardar esta dirección
+              <input type="checkbox" [(ngModel)]="saveAddress" class="accent-brand-orange"> Guardar esta dirección
             </label>
           </div>
         </div>
@@ -120,34 +120,34 @@ import { ToastService } from '../../services/toast.service';
             <span>Envío</span><span>\${{ deliveryFee.toFixed(2) }}</span>
           </div>
           <div class="flex justify-between font-extrabold text-gray-900 pt-1 border-t border-gray-200">
-            <span>Total</span><span class="text-[#ed450d]">\${{ grandTotal.toFixed(2) }}</span>
+            <span>Total</span><span class="text-brand-orange">\${{ grandTotal.toFixed(2) }}</span>
           </div>
         </div>
 
         <button (click)="goToPay()"
-          class="w-full bg-[#ed450d] hover:bg-[#ed450d]/90 text-white py-3.5 rounded-xl font-bold press-effect transition-colors">
+          class="w-full bg-brand-orange hover:bg-brand-orange/90 text-white py-3.5 rounded-xl font-bold press-effect transition-colors">
           Continuar al pago
         </button>
       </div>
 
       <!-- PASO 2: Pago Móvil + comprobante -->
       <div *ngIf="step === 'pay'" class="p-6 space-y-4">
-        <div class="bg-[#2a23b8]/5 border border-[#2a23b8]/15 rounded-xl p-4 space-y-2">
-          <p class="text-xs font-bold text-[#2a23b8] uppercase tracking-wide">Datos para Pago Móvil</p>
+        <div class="bg-brand-indigo/5 border border-brand-indigo/15 rounded-xl p-4 space-y-2">
+          <p class="text-xs font-bold text-brand-indigo uppercase tracking-wide">Datos para Pago Móvil</p>
           <div class="text-sm space-y-1 text-gray-700">
             <p><span class="text-gray-400">Banco:</span> <strong>{{ pago.bank || '—' }}</strong></p>
             <p><span class="text-gray-400">Cédula/RIF:</span> <strong>{{ pago.id_number || '—' }}</strong></p>
             <p class="flex items-center gap-2">
               <span class="text-gray-400">Teléfono:</span> <strong>{{ pago.phone || '—' }}</strong>
-              <button *ngIf="pago.phone" (click)="copyPhone()" class="text-[#2a23b8]"><lucide-icon [img]="Copy" class="h-3.5 w-3.5"></lucide-icon></button>
+              <button *ngIf="pago.phone" (click)="copyPhone()" class="text-brand-indigo"><lucide-icon [img]="Copy" class="h-3.5 w-3.5"></lucide-icon></button>
             </p>
             <p><span class="text-gray-400">Titular:</span> <strong>{{ pago.holder || '—' }}</strong></p>
-            <p class="pt-1 text-base"><span class="text-gray-400">Monto:</span> <strong class="text-[#ed450d]">\${{ grandTotal.toFixed(2) }}</strong></p>
+            <p class="pt-1 text-base"><span class="text-gray-400">Monto:</span> <strong class="text-brand-orange">\${{ grandTotal.toFixed(2) }}</strong></p>
           </div>
         </div>
 
         <input [(ngModel)]="reference" placeholder="Número de referencia del pago"
-          class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+          class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
 
         <label class="flex items-center justify-center gap-2 cursor-pointer bg-gray-50 hover:bg-gray-100 border-2 border-dashed border-gray-300 rounded-xl py-4 text-sm text-gray-600 transition-colors">
           <lucide-icon [img]="Upload" class="h-5 w-5"></lucide-icon>
@@ -156,7 +156,7 @@ import { ToastService } from '../../services/toast.service';
         </label>
 
         <button (click)="submit()" [disabled]="submitting || !file || !reference.trim()"
-          class="w-full bg-[#ed450d] hover:bg-[#ed450d]/90 text-white py-3.5 rounded-xl font-bold press-effect transition-colors disabled:opacity-50">
+          class="w-full bg-brand-orange hover:bg-brand-orange/90 text-white py-3.5 rounded-xl font-bold press-effect transition-colors disabled:opacity-50">
           {{ submitting ? 'Enviando...' : 'Enviar pedido y comprobante' }}
         </button>
         <p class="text-center text-xs text-gray-400">El admin revisará tu pago antes de enviarlo a cocina.</p>
@@ -178,7 +178,7 @@ import { ToastService } from '../../services/toast.service';
           Enviar pedido por WhatsApp
         </button>
         <button (click)="close.emit()"
-          class="w-full bg-[#2a23b8] hover:bg-[#2a23b8]/90 text-white py-3 rounded-xl font-bold press-effect transition-colors">
+          class="w-full bg-brand-indigo hover:bg-brand-indigo/90 text-white py-3 rounded-xl font-bold press-effect transition-colors">
           Entendido
         </button>
       </div>

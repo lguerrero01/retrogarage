@@ -13,12 +13,14 @@ import { CashRegister, CashMovement, CashReport } from '../../models/types';
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule],
   template: `
-    <div class="max-w-2xl mx-auto px-4 pt-4 pb-28">
+    <div class="page">
       <div class="flex items-center gap-2 mb-4">
-        <lucide-icon [img]="Wallet" class="h-6 w-6 text-[#2a23b8]"></lucide-icon>
+        <lucide-icon [img]="Wallet" class="h-6 w-6 text-brand-indigo"></lucide-icon>
         <h1 class="text-xl font-black text-gray-900">Caja</h1>
       </div>
 
+      <div class="lg:grid lg:grid-cols-5 lg:gap-6 lg:items-start">
+      <div class="lg:col-span-3">
       <!-- Sin caja abierta: abrir -->
       <div *ngIf="!loading && !active" class="bg-white rounded-2xl shadow p-5 mb-4">
         <h2 class="font-bold text-gray-800 mb-1">Abrir caja</h2>
@@ -27,10 +29,10 @@ import { CashRegister, CashMovement, CashReport } from '../../models/types';
           <div class="relative flex-1">
             <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
             <input type="number" min="0" step="0.01" [(ngModel)]="baseInput" placeholder="0.00"
-              class="w-full pl-7 pr-3 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#2a23b8] outline-none">
+              class="w-full pl-7 pr-3 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-indigo outline-none">
           </div>
           <button (click)="openRegister()" [disabled]="working"
-            class="flex items-center gap-2 bg-[#2a23b8] text-white font-bold px-4 rounded-xl press-effect disabled:opacity-50">
+            class="flex items-center gap-2 bg-brand-indigo text-white font-bold px-4 rounded-xl press-effect disabled:opacity-50">
             <lucide-icon [img]="Unlock" class="h-4 w-4"></lucide-icon>Abrir
           </button>
         </div>
@@ -38,7 +40,7 @@ import { CashRegister, CashMovement, CashReport } from '../../models/types';
 
       <!-- Caja abierta -->
       <ng-container *ngIf="active as reg">
-        <div class="bg-gradient-to-r from-[#2a23b8] to-[#8624ce] text-white rounded-3xl p-5 mb-4">
+        <div class="bg-gradient-to-r from-brand-indigo to-brand-purple text-white rounded-3xl p-5 mb-4">
           <div class="flex items-center justify-between">
             <div>
               <p class="text-xs opacity-80">Caja abierta · {{ reg.cashierName }}</p>
@@ -61,18 +63,18 @@ import { CashRegister, CashMovement, CashReport } from '../../models/types';
             <button (click)="movType = 'in'" class="flex-1 py-2 rounded-xl text-sm font-bold press-effect"
               [class]="movType === 'in' ? 'bg-emerald-500 text-white' : 'bg-gray-100 text-gray-500'">Entrada</button>
             <button (click)="movType = 'out'" class="flex-1 py-2 rounded-xl text-sm font-bold press-effect"
-              [class]="movType === 'out' ? 'bg-[#ed450d] text-white' : 'bg-gray-100 text-gray-500'">Salida (gasto)</button>
+              [class]="movType === 'out' ? 'bg-brand-orange text-white' : 'bg-gray-100 text-gray-500'">Salida (gasto)</button>
           </div>
           <div class="flex gap-2">
             <div class="relative w-28">
               <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
               <input type="number" min="0" step="0.01" [(ngModel)]="movAmount" placeholder="0.00"
-                class="w-full pl-7 pr-2 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#ed450d] outline-none text-sm">
+                class="w-full pl-7 pr-2 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-orange outline-none text-sm">
             </div>
             <input [(ngModel)]="movReason" placeholder="Motivo (ej. compra hielo)"
-              class="flex-1 px-3 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#ed450d] outline-none text-sm">
+              class="flex-1 px-3 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-orange outline-none text-sm">
             <button (click)="addMovement()" [disabled]="working"
-              class="bg-[#2a23b8] text-white font-bold px-3 rounded-xl press-effect disabled:opacity-50">
+              class="bg-brand-indigo text-white font-bold px-3 rounded-xl press-effect disabled:opacity-50">
               <lucide-icon [img]="Plus" class="h-4 w-4"></lucide-icon>
             </button>
           </div>
@@ -93,7 +95,7 @@ import { CashRegister, CashMovement, CashReport } from '../../models/types';
         </div>
 
         <button (click)="openReport(reg.id, 'X')"
-          class="w-full mt-3 flex items-center justify-center gap-2 py-3 rounded-xl bg-white border-2 border-[#2a23b8] text-[#2a23b8] font-bold press-effect">
+          class="w-full mt-3 flex items-center justify-center gap-2 py-3 rounded-xl bg-white border-2 border-brand-indigo text-brand-indigo font-bold press-effect">
           <lucide-icon [img]="FileText" class="h-5 w-5"></lucide-icon>Ver corte X (lectura)
         </button>
 
@@ -102,9 +104,10 @@ import { CashRegister, CashMovement, CashReport } from '../../models/types';
           <lucide-icon [img]="Lock" class="h-5 w-5"></lucide-icon>Cerrar caja (cuadre ciego)
         </button>
       </ng-container>
+      </div>
 
       <!-- Reporte Z: cierres previos -->
-      <div *ngIf="closedRegisters.length" class="mt-8">
+      <div *ngIf="closedRegisters.length" class="mt-8 lg:mt-0 lg:col-span-2">
         <h2 class="text-sm font-bold text-gray-500 uppercase mb-2">Cierres anteriores</h2>
         <div *ngFor="let r of closedRegisters" class="bg-white rounded-2xl shadow-sm p-4 mb-2">
           <div class="flex items-center justify-between mb-1">
@@ -121,10 +124,11 @@ import { CashRegister, CashMovement, CashReport } from '../../models/types';
             <span>POS \${{ r.countedPos.toFixed(2) }}</span>
           </div>
           <button (click)="openReport(r.id, 'Z')"
-            class="mt-2 flex items-center gap-1.5 text-xs font-bold text-[#2a23b8] press-effect">
+            class="mt-2 flex items-center gap-1.5 text-xs font-bold text-brand-indigo press-effect">
             <lucide-icon [img]="FileText" class="h-3.5 w-3.5"></lucide-icon>Ver reporte Z
           </button>
         </div>
+      </div>
       </div>
     </div>
 
@@ -141,13 +145,13 @@ import { CashRegister, CashMovement, CashReport } from '../../models/types';
 
         <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Efectivo divisas ($)</label>
         <input type="number" min="0" step="0.01" [(ngModel)]="countedUsd"
-          class="w-full mb-3 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+          class="w-full mb-3 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none font-semibold">
         <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Efectivo Bs</label>
         <input type="number" min="0" step="0.01" [(ngModel)]="countedBs"
-          class="w-full mb-3 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+          class="w-full mb-3 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none font-semibold">
         <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Puntos de venta ($)</label>
         <input type="number" min="0" step="0.01" [(ngModel)]="countedPos"
-          class="w-full mb-5 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-[#2a23b8] outline-none font-semibold">
+          class="w-full mb-5 px-3 py-2.5 rounded-xl border-2 border-gray-100 focus:border-brand-indigo outline-none font-semibold">
 
         <button (click)="closeRegister()" [disabled]="working"
           class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect disabled:opacity-50">

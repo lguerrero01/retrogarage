@@ -8,7 +8,7 @@ import { Toast, ToastService } from '../../services/toast.service';
   standalone: true,
   imports: [CommonModule, LucideAngularModule],
   template: `
-    <div class="fixed top-16 right-3 left-3 sm:left-auto sm:w-80 z-[200] space-y-2 pointer-events-none">
+    <div class="fixed top-[calc(var(--header-h)+0.5rem)] right-3 left-3 sm:left-auto sm:w-80 z-[200] space-y-2 pointer-events-none">
       <div *ngFor="let t of (toastService.toasts$ | async)"
            [class]="toastClass(t)"
            class="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium cursor-pointer"

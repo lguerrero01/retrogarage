@@ -172,9 +172,18 @@ desde el editor.
 
 ### Estilos
 
-Tailwind (`tailwind.config.js`) + `src/styles.css`. Color de marca `#ed450d`.
+Tailwind (`tailwind.config.js`) + `src/styles.css`. Paleta en CSS vars OKLCH
+(`--brand-indigo|orange|purple|gold|canvas` en `:root`) expuestas a Tailwind como
+`brand-*` (admiten `/opacidad`). **No usar hex sueltos**: `bg-brand-orange`,
+`text-brand-indigo/80`, o `var(--brand-…)` en CSS/estilos inline.
 Iconos con `lucide-angular`. Componentes con template inline en su mayoría.
-Navegación móvil con `bottom-nav` + hoja "Más".
+Navegación: móvil con `bottom-nav` + hoja "Más"; en `lg+` barra lateral
+agrupada y plegable (`side-nav`). Ambas salen de `components/nav-items.ts`
+(campo `group` = sección). El shell reserva el ancho con `:has()`.
+Transiciones entre rutas con `withViewTransitions` (CSS en `styles.css`).
+Deploy web: `npm run deploy:pages` (GitHub Pages, `/retrogarage/`).
+Vistas nuevas: contenedor `.page` y listas `.card-grid` (`styles.css`) para
+que escalen a escritorio. Lo que se pegue bajo el header usa `var(--header-h)`.
 
 ## Estado del proyecto
 

@@ -14,9 +14,9 @@ export class CategoryFilterComponent {
   @Output() onCategoryChange = new EventEmitter<string>();
 
   private colors = [
-    'bg-[#2a23b8] hover:bg-[#2a23b8]/90',
-    'bg-[#ed450d] hover:bg-[#ed450d]/90',
-    'bg-[#8624ce] hover:bg-[#8624ce]/90',
+    'bg-brand-indigo hover:bg-brand-indigo/90',
+    'bg-brand-orange hover:bg-brand-orange/90',
+    'bg-brand-purple hover:bg-brand-purple/90',
     'bg-[#e8065b] hover:bg-[#e8065b]/90',
     'bg-[#d01174] hover:bg-[#d01174]/90'
   ];

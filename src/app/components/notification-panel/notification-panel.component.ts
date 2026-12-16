@@ -76,13 +76,13 @@ export class NotificationPanelComponent implements OnInit, OnDestroy {
   getNotificationColor(type: string): string {
     switch (type) {
       case 'new-order':
-        return 'bg-[#ed450d] text-white';
+        return 'bg-brand-orange text-white';
       case 'order-update':
-        return 'bg-[#8624ce] text-white';
+        return 'bg-brand-purple text-white';
       case 'info':
         return 'bg-blue-500 text-white';
       case 'warning':
-        return 'bg-[#fac20a] text-[#2a23b8]';
+        return 'bg-brand-gold text-brand-indigo';
       case 'error':
         return 'bg-red-500 text-white';
       default:

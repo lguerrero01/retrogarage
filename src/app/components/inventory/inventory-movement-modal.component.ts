@@ -13,7 +13,7 @@ import { InventoryItem, InventoryMovementType } from '../../models/types';
          (click)="close.emit()">
       <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md animate-scaleIn"
            (click)="$event.stopPropagation()">
-        <div class="flex items-center justify-between px-5 py-4 bg-gradient-to-br from-[#2a23b8] to-[#8624ce] text-white rounded-t-2xl">
+        <div class="flex items-center justify-between px-5 py-4 bg-gradient-to-br from-brand-indigo to-brand-purple text-white rounded-t-2xl">
           <div class="min-w-0">
             <h2 class="font-extrabold text-lg truncate">Registrar movimiento</h2>
             <p class="text-xs text-white/70 truncate">{{ item.name }} · {{ item.quantity }} {{ item.unit }}</p>
@@ -44,7 +44,7 @@ import { InventoryItem, InventoryMovementType } from '../../models/types';
               {{ type === 'ajuste' ? 'Cantidad final' : 'Cantidad' }} ({{ item.unit }})
             </label>
             <input [(ngModel)]="quantity" type="number" min="0" step="0.01"
-              class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors">
+              class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
             <p *ngIf="type !== 'ajuste'" class="text-xs text-gray-400 mt-1">
               Quedará en: <strong>{{ projected }} {{ item.unit }}</strong>
             </p>
@@ -54,13 +54,13 @@ import { InventoryItem, InventoryMovementType } from '../../models/types';
           <div *ngIf="type === 'salida'" class="flex flex-wrap gap-2">
             <button *ngFor="let m of mermaReasons" type="button" (click)="reason = m"
               class="text-xs font-bold px-3 py-1.5 rounded-full press-effect"
-              [class]="reason === m ? 'bg-[#ed450d] text-white' : 'bg-gray-100 text-gray-600'">{{ m }}</button>
+              [class]="reason === m ? 'bg-brand-orange text-white' : 'bg-gray-100 text-gray-600'">{{ m }}</button>
           </div>
 
           <div>
             <label class="block text-sm font-semibold text-gray-700 mb-1">Motivo</label>
             <input [(ngModel)]="reason"
-              class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors"
+              class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors"
               placeholder="Compra, merma, conteo físico...">
           </div>
 
@@ -69,7 +69,7 @@ import { InventoryItem, InventoryMovementType } from '../../models/types';
               Responsable <span class="text-gray-400 font-normal">(para mermas)</span>
             </label>
             <input [(ngModel)]="responsible"
-              class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-[#ed450d] focus:border-transparent transition-colors"
+              class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors"
               placeholder="Nombre de quien reporta / responsable">
           </div>
 
@@ -79,7 +79,7 @@ import { InventoryItem, InventoryMovementType } from '../../models/types';
               Cancelar
             </button>
             <button (click)="submit()" [disabled]="!valid || saving"
-              class="flex-1 py-3 rounded-xl font-semibold bg-[#2a23b8] hover:bg-[#2a23b8]/90 text-white press-effect transition-colors disabled:opacity-50">
+              class="flex-1 py-3 rounded-xl font-semibold bg-brand-indigo hover:bg-brand-indigo/90 text-white press-effect transition-colors disabled:opacity-50">
               {{ saving ? 'Guardando...' : 'Registrar' }}
             </button>
           </div>
@@ -124,8 +124,8 @@ export class InventoryMovementModalComponent {
   tabClass(t: InventoryMovementType, color: 'green' | 'orange' | 'purple'): string {
     if (this.type !== t) return 'bg-gray-100 text-gray-500';
     return color === 'green' ? 'bg-green-500 text-white'
-      : color === 'orange' ? 'bg-[#ed450d] text-white'
-      : 'bg-[#8624ce] text-white';
+      : color === 'orange' ? 'bg-brand-orange text-white'
+      : 'bg-brand-purple text-white';
   }
 
   submit(): void {

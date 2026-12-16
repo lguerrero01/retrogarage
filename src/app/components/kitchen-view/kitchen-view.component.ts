@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, Bell, Filter, Volume2, VolumeX } from 'lucide-angular';
+import { LucideAngularModule, Bell, ChevronDown, Filter, Volume2, VolumeX } from 'lucide-angular';
 import { AppService } from '../../services/app.service';
 import { SupabaseRealtimeService } from '../../services/supabase-realtime.service';
 import { NotificationService } from '../../services/notification.service';
@@ -26,6 +26,7 @@ interface StatusOption {
 })
 export class KitchenViewComponent implements OnInit, OnDestroy {
   Bell = Bell;
+  ChevronDown = ChevronDown;
   Filter = Filter;
   Volume2 = Volume2;
   VolumeX = VolumeX;
@@ -46,9 +47,9 @@ export class KitchenViewComponent implements OnInit, OnDestroy {
 
   statusOptions: StatusOption[] = [
     { value: 'all', label: 'Todas', color: 'bg-gray-500' },
-    { value: 'pending', label: 'Pendientes', color: 'bg-[#fac20a]' },
-    { value: 'preparing', label: 'Preparando', color: 'bg-[#ed450d]' },
-    { value: 'ready', label: 'Listos', color: 'bg-[#8624ce]' },
+    { value: 'pending', label: 'Pendientes', color: 'bg-brand-gold' },
+    { value: 'preparing', label: 'Preparando', color: 'bg-brand-orange' },
+    { value: 'ready', label: 'Listos', color: 'bg-brand-purple' },
     { value: 'completed', label: 'Completados', color: 'bg-green-500' },
     { value: 'cancelled', label: 'Cancelados', color: 'bg-red-500' }
   ];

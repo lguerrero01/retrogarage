@@ -35,6 +35,18 @@ export class BusinessAccountService {
     return toAccount(data);
   }
 
+  /** Solo nombre y tipo: el saldo cambia por movimientos y la moneda queda fija por el historial. */
+  async update(id: string, name: string, kind: AccountKind): Promise<void> {
+    const { error } = await supabase.from('business_accounts').update({ name, kind }).eq('id', id);
+    if (error) throw error;
+  }
+
+  /** Borra la cuenta y, en cascada, sus movimientos. */
+  async remove(id: string): Promise<void> {
+    const { error } = await supabase.from('business_accounts').delete().eq('id', id);
+    if (error) throw error;
+  }
+
   /** Depósito / retiro / gasto sobre una cuenta. */
   async move(accountId: string, type: 'deposit' | 'withdrawal' | 'expense', amount: number, note: string): Promise<void> {
     const { error } = await supabase.rpc('account_move', {

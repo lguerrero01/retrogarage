@@ -63,22 +63,22 @@ export class KitchenStatsComponent implements OnInit, OnDestroy {
         title: 'Pendientes',
         value: stats.pending,
         icon: this.AlertCircle,
-        color: 'bg-[#fac20a] text-[#2a23b8]',
-        bgColor: 'bg-[#fac20a]/10 border-[#fac20a]/20'
+        color: 'bg-brand-gold text-brand-indigo',
+        bgColor: 'bg-brand-gold/10 border-brand-gold/20'
       },
       {
         title: 'Preparando',
         value: stats.preparing,
         icon: this.Clock,
-        color: 'bg-[#ed450d] text-white',
-        bgColor: 'bg-[#ed450d]/10 border-[#ed450d]/20'
+        color: 'bg-brand-orange text-white',
+        bgColor: 'bg-brand-orange/10 border-brand-orange/20'
       },
       {
         title: 'Listos',
         value: stats.ready,
         icon: this.CheckCircle,
-        color: 'bg-[#8624ce] text-white',
-        bgColor: 'bg-[#8624ce]/10 border-[#8624ce]/20'
+        color: 'bg-brand-purple text-white',
+        bgColor: 'bg-brand-purple/10 border-brand-purple/20'
       },
       {
         title: 'Ingresos',

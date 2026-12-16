@@ -16,12 +16,12 @@
       </svg>
     </div>
     <div class="absolute top-3 right-3">
-      <div class="bg-[#fac20a] text-[#2a23b8] px-2 py-1 rounded-full text-sm font-bold">
+      <div class="bg-brand-gold text-brand-indigo px-2 py-1 rounded-full text-sm font-bold">
         ${{item.price.toFixed(2)}}
       </div>
     </div>
     <div *ngIf="item.customizable" class="absolute top-3 left-3">
-      <div class="bg-[#ed450d] text-white px-2 py-1 rounded-full text-xs font-medium flex items-center">
+      <div class="bg-brand-orange text-white px-2 py-1 rounded-full text-xs font-medium flex items-center">
         <lucide-icon [img]="Settings" class="h-3 w-3 mr-1"></lucide-icon>
         Personalizable
       </div>
@@ -42,7 +42,7 @@
           <div class="flex items-center justify-between mb-1.5">
             <h4 class="font-semibold text-gray-800 text-sm">{{ group.name }}</h4>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                  [class]="group.required ? 'bg-[#ed450d]/10 text-[#ed450d]' : 'bg-gray-100 text-gray-500'">
+                  [class]="group.required ? 'bg-brand-orange/10 text-brand-orange' : 'bg-gray-100 text-gray-500'">
               {{ group.required ? 'Obligatorio' : 'Opcional' }}{{ group.max > 1 ? ' · máx ' + group.max : '' }}
             </span>
           </div>
@@ -50,15 +50,15 @@
             <button *ngFor="let opt of group.options" type="button"
                     (click)="toggleOption(group, opt)"
                     class="w-full flex items-center justify-between px-3 py-2 rounded-lg border-2 text-sm transition-colors"
-                    [class]="isOptionSelected(group, opt) ? 'border-[#ed450d] bg-[#ed450d]/5 text-gray-800 font-semibold' : 'border-gray-200 text-gray-600'">
+                    [class]="isOptionSelected(group, opt) ? 'border-brand-orange bg-brand-orange/5 text-gray-800 font-semibold' : 'border-gray-200 text-gray-600'">
               <span class="flex items-center gap-2">
                 <span class="h-4 w-4 rounded-full border-2 flex items-center justify-center"
-                      [class]="isOptionSelected(group, opt) ? 'border-[#ed450d] bg-[#ed450d]' : 'border-gray-300'">
+                      [class]="isOptionSelected(group, opt) ? 'border-brand-orange bg-brand-orange' : 'border-gray-300'">
                   <span *ngIf="isOptionSelected(group, opt)" class="h-1.5 w-1.5 bg-white rounded-full"></span>
                 </span>
                 {{ opt.name }}
               </span>
-              <span *ngIf="opt.price" class="text-[#ed450d] font-bold">+${{ opt.price.toFixed(2) }}</span>
+              <span *ngIf="opt.price" class="text-brand-orange font-bold">+${{ opt.price.toFixed(2) }}</span>
             </button>
           </div>
         </div>
@@ -73,7 +73,7 @@
                 type="checkbox"
                 [checked]="isIngredientSelected(ingredient)"
                 (change)="toggleIngredient(ingredient, $event)"
-                class="rounded border-gray-300 text-[#ed450d] focus:ring-[#ed450d]"
+                class="rounded border-gray-300 text-brand-orange focus:ring-brand-orange"
               />
               <span [class]="isIngredientSelected(ingredient) ? 'text-gray-800' : 'text-gray-500 line-through'">
                 {{ingredient}}
@@ -101,7 +101,7 @@
 
         <button *ngIf="item.customizable && isAuthenticated"
           (click)="toggleCustomization()"
-          [class]="showCustomization ? 'bg-[#8624ce] text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+          [class]="showCustomization ? 'bg-brand-purple text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
           class="px-3 py-2 rounded-lg font-medium transition-colors flex items-center gap-1 text-sm">
           <lucide-icon [img]="Settings" class="h-4 w-4"></lucide-icon>
           <span>{{showCustomization ? 'Ocultar' : 'Personalizar'}}</span>
@@ -114,7 +114,7 @@
         [disabled]="isAdding"
         [class]="isAdding
           ? 'bg-green-500 text-white scale-95'
-          : 'bg-[#ed450d] hover:bg-[#ed450d]/90 text-white press-effect'"
+          : 'bg-brand-orange hover:bg-brand-orange/90 text-white press-effect'"
         class="w-full py-2.5 rounded-xl font-semibold transition-all duration-300">
         {{ isAdding
             ? '¡Agregado! ✓'
