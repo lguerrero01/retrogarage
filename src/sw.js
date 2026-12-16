@@ -18,19 +18,21 @@ self.addEventListener('push', (event) => {
       requireInteraction: true,
       tag: data.orderId ?? 'order-' + Date.now(),
       renotify: true,
-      data: { url: data.url ?? '/kitchen' }
+      data: { url: data.url ?? 'kitchen' }
     })
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = event.notification.data?.url ?? '/kitchen';
+  // Rutas relativas al scope del SW, para que funcione bajo un subpath (GitHub Pages).
+  const path = (event.notification.data?.url ?? 'kitchen').replace(/^\//, '');
+  const target = new URL(path, self.registration.scope);
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      const open = list.find(c => new URL(c.url).pathname.startsWith(target));
-      return open ? open.focus() : clients.openWindow(target);
+      const open = list.find(c => new URL(c.url).pathname.startsWith(target.pathname));
+      return open ? open.focus() : clients.openWindow(target.href);
     })
   );
 });
