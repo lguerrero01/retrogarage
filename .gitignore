@@ -1,0 +1,46 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.env
+.angular/
+.angular/*
+
+# Environment files with credentials
+src/environments/environment.ts
+src/environments/environment.development.ts
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Capacitor Android
+android/
+
+# Playwright MCP screenshots and snapshots
+.playwright-mcp/
+
+# Supabase local temp files
+supabase/.temp/
+
+# Misc images generated during development
+modern-menu.png
