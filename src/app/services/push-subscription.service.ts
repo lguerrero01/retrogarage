@@ -121,7 +121,7 @@ export class PushSubscriptionService {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
 
     try {
-      await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.register('sw.js');
       this.swReg = await navigator.serviceWorker.ready;
     } catch (err) {
       console.warn('[Push] SW registration failed:', err);
