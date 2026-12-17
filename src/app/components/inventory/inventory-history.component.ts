@@ -1,9 +1,14 @@
 import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, X, Plus, Minus, Edit } from 'lucide-angular';
+import { LucideAngularModule, X, Plus, Minus, Edit, Undo2 } from 'lucide-angular';
 import { InventoryItem, InventoryMovement, InventoryMovementType } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
+import { ConfirmDialogService } from '../../services/confirm-dialog.service';
+import { ToastService } from '../../services/toast.service';
+
+/** Las salidas que genera una venta las escribe la base, no son mermas. */
+const AUTO_SALIDA = /^(Venta|Packaging) /;
 
 @Component({
   selector: 'app-inventory-history',
@@ -58,7 +63,14 @@ import { InventoryService } from '../../services/inventory.service';
               <p class="text-xs text-gray-400 truncate">{{ m.reason || 'Sin motivo' }}</p>
               <p *ngIf="m.responsible" class="text-[11px] text-brand-orange font-semibold truncate">Responsable: {{ m.responsible }}</p>
             </div>
-            <span class="text-[11px] text-gray-400 flex-shrink-0">{{ m.createdAt | date:'dd/MM HH:mm' }}</span>
+            <div class="flex flex-col items-end gap-1 flex-shrink-0">
+              <span class="text-[11px] text-gray-400">{{ m.createdAt | date:'dd/MM HH:mm' }}</span>
+              <span *ngIf="reversed.has(m.id)" class="text-[11px] font-bold text-gray-400">Deshecha</span>
+              <button *ngIf="canReverse(m)" (click)="reverse(m)" [disabled]="working"
+                class="flex items-center gap-1 text-[11px] font-bold text-brand-indigo press-effect disabled:opacity-50">
+                <lucide-icon [img]="Undo2" class="h-3.5 w-3.5"></lucide-icon>Deshacer
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -73,13 +85,21 @@ export class InventoryHistoryComponent implements OnInit {
   Plus = Plus;
   Minus = Minus;
   Edit = Edit;
+  Undo2 = Undo2;
 
   movements: InventoryMovement[] = [];
+  /** Ids de mermas que ya tienen su reversa. */
+  reversed = new Set<string>();
+  working = false;
   loading = true;
   fromDate = '';
   filterType: 'all' | InventoryMovementType = 'all';
 
-  constructor(private inventory: InventoryService) {}
+  constructor(
+    private inventory: InventoryService,
+    private confirmDialog: ConfirmDialogService,
+    private toast: ToastService
+  ) {}
 
   ngOnInit(): void {
     const d = new Date();
@@ -96,6 +116,7 @@ export class InventoryHistoryComponent implements OnInit {
     } catch {
       this.movements = [];
     } finally {
+      this.reversed = new Set(this.movements.map(m => m.reversalOf).filter((id): id is string => !!id));
       this.loading = false;
     }
   }
@@ -103,6 +124,29 @@ export class InventoryHistoryComponent implements OnInit {
   get filtered(): InventoryMovement[] {
     if (this.filterType === 'all') return this.movements;
     return this.movements.filter(m => m.type === this.filterType);
+  }
+
+  canReverse(m: InventoryMovement): boolean {
+    return m.type === 'salida' && !this.reversed.has(m.id) && !AUTO_SALIDA.test(m.reason);
+  }
+
+  async reverse(m: InventoryMovement): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Deshacer merma',
+      message: `Vuelven ${m.quantity} al stock (${m.reason || 'sin motivo'}). Queda registrado en auditoría.`,
+      confirmText: 'Deshacer'
+    });
+    if (!ok) return;
+    this.working = true;
+    try {
+      await this.inventory.reverseMerma(m);
+      this.toast.success('Merma deshecha');
+      await this.load();
+    } catch (e: any) {
+      this.toast.error(e?.message ?? 'No se pudo deshacer la merma');
+    } finally {
+      this.working = false;
+    }
   }
 
   icon(t: InventoryMovementType) {

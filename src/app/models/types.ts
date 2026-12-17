@@ -183,13 +183,21 @@ export interface CashRegister {
   expectedCash: number;
   countedCash: number;
   differential: number;
+  /** Cómo se cargó el fondo (baseAmount siempre está en USD). */
+  baseCurrency: CashCurrency;
+  baseOrig: number;
 }
+
+export type CashCurrency = 'usd' | 'bs';
 
 export interface CashMovement {
   id?: string;
   registerId: string;
   type: 'in' | 'out';
+  /** Siempre en USD; currency + origAmount guardan lo que se tecleó. */
   amount: number;
+  currency: CashCurrency;
+  origAmount: number;
   reason: string;
   createdAt?: string;
 }
@@ -290,7 +298,10 @@ export const ORDER_TYPE_LABELS: Record<OrderType, string> = {
 };
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
-  void_order: 'Ronda anulada', discount: 'Descuento', role_change: 'Cambio de rol'
+  void_order: 'Ronda anulada', discount: 'Descuento', role_change: 'Cambio de rol',
+  cash_base_change: 'Fondo de caja', cash_movement_edit: 'Movimiento editado',
+  cash_movement_delete: 'Movimiento borrado', cash_reopen: 'Caja reabierta',
+  merma_reversal: 'Merma deshecha'
 };
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -355,6 +366,8 @@ export interface InventoryMovement {
   responsible?: string;
   createdBy?: string | null;
   createdAt: string;
+  /** Si esta entrada deshace una merma, el id de esa merma. */
+  reversalOf?: string | null;
 }
 /** Costo real por unidad de un insumo, con la merma (yieldFactor = % aprovechable). */
 export function realUnitCost(i: Pick<InventoryItem, 'cost' | 'yieldFactor'>): number {

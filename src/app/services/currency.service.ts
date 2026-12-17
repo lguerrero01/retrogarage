@@ -36,6 +36,11 @@ export class CurrencyService {
     return (usd || 0) * this.rate;
   }
 
+  /** Bs → USD; 0 si no hay tasa. */
+  toUsd(bs: number, rate = this.rate): number {
+    return rate > 0 ? (bs || 0) / rate : 0;
+  }
+
   formatUsd(usd: number): string {
     return '$' + (usd || 0).toFixed(2);
   }

@@ -28,6 +28,7 @@ interface DbMovement {
   responsible?: string;
   created_by: string | null;
   created_at: string;
+  reversal_of?: string | null;
 }
 
 function toItem(r: DbItem): InventoryItem {
@@ -68,7 +69,8 @@ function toMovement(r: DbMovement): InventoryMovement {
     reason: r.reason ?? '',
     responsible: r.responsible ?? '',
     createdBy: r.created_by,
-    createdAt: r.created_at
+    createdAt: r.created_at,
+    reversalOf: r.reversal_of ?? null
   };
 }
 
@@ -123,13 +125,22 @@ export class InventoryService {
     type: InventoryMovementType,
     quantity: number,
     reason: string,
-    responsible = ''
+    responsible = '',
+    reversalOf: string | null = null
   ): Promise<void> {
     const uid = this.auth.getCurrentUser()?.id ?? null;
     const { error } = await supabase
       .from('inventory_movements')
-      .insert({ item_id: itemId, type, quantity, reason, responsible, created_by: uid });
+      .insert({ item_id: itemId, type, quantity, reason, responsible, created_by: uid, ...(reversalOf ? { reversal_of: reversalOf } : {}) });
     if (error) throw error;
+  }
+
+  /**
+   * Deshace una merma cargada por error: entra la misma cantidad enlazada a
+   * la original (una sola vez, lo asegura la base) y queda en auditoría.
+   */
+  reverseMerma(m: InventoryMovement): Promise<void> {
+    return this.addMovement(m.itemId, 'entrada', m.quantity, `Deshace merma: ${m.reason || 'sin motivo'}`, '', m.id);
   }
 
   /** Registra una compra (actualiza costo promedio + ingresa mercancía) vía RPC. */

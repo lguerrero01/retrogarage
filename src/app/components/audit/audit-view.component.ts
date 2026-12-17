@@ -11,9 +11,15 @@ const TONES: Record<string, string> = {
   void_order: 'bg-red-50 text-red-600',
   discount: 'bg-amber-50 text-amber-700',
   role_change: 'bg-brand-indigo/10 text-brand-indigo',
+  cash_base_change: 'bg-emerald-50 text-emerald-700',
+  cash_movement_edit: 'bg-emerald-50 text-emerald-700',
+  cash_movement_delete: 'bg-red-50 text-red-600',
+  cash_reopen: 'bg-brand-orange/10 text-brand-orange',
+  merma_reversal: 'bg-brand-purple/10 text-brand-purple',
 };
 
 const money = (v: unknown) => `$${(Number(v) || 0).toFixed(2)}`;
+const movType = (d: any) => (d.type === 'in' ? 'Entrada' : 'Salida');
 const role = (r: unknown) => ROLE_LABELS[r as UserRole] ?? String(r ?? '—');
 
 /** Una línea legible con lo que pasó, según el tipo de evento. */
@@ -29,6 +35,16 @@ function describe(e: AuditEntry): string {
       return `${d.table || 'Cobro'} · −${money(d.discount)} sobre ${money(d.subtotal)}`;
     case 'role_change':
       return `${d.user || 'Usuario'}: ${role(d.from)} → ${role(d.to)}`;
+    case 'cash_base_change':
+      return `Caja de ${d.cashier || '—'}: fondo ${money(d.from)} → ${money(d.to)}`;
+    case 'cash_movement_edit':
+      return `${movType(d)} ${money(d.from)} → ${money(d.to)}${d.new_reason ? ' · ' + d.new_reason : ''}`;
+    case 'cash_movement_delete':
+      return `${movType(d)} de ${money(d.from)} borrada`;
+    case 'cash_reopen':
+      return `Caja de ${d.cashier || '—'} · diferencial previo ${money(d.differential)}`;
+    case 'merma_reversal':
+      return `${d.item || 'Insumo'}: vuelven ${d.quantity}${d.responsible ? ' · responsable ' + d.responsible : ''}`;
     default:
       return '';
   }
@@ -49,7 +65,7 @@ function describe(e: AuditEntry): string {
           <lucide-icon [img]="RefreshCw" class="h-4 w-4" [class.animate-spin]="loading"></lucide-icon>Refrescar
         </button>
       </div>
-      <p class="text-sm text-gray-500">Rondas anuladas, descuentos y cambios de rol: quién, cuándo y por qué. Últimos {{ limit }} eventos.</p>
+      <p class="text-sm text-gray-500">Anulaciones, descuentos, cambios de rol, correcciones de caja y mermas deshechas: quién, cuándo y por qué. Últimos {{ limit }} eventos.</p>
 
       <div class="flex flex-wrap gap-2">
         <button *ngFor="let f of filters" (click)="filter = f.id" class="chip" [class.chip-on]="filter === f.id">

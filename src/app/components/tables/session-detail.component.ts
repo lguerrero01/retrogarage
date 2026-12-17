@@ -240,9 +240,14 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
           <div class="flex justify-between text-lg font-black text-gray-900 pt-1 border-t border-gray-200">
             <span>Total</span><span>\${{ grandTotal.toFixed(2) }}</span>
           </div>
-          <div *ngIf="currency.hasRate()" class="flex justify-between text-xs font-semibold text-gray-500">
-            <span>En Bs</span><span>{{ currency.bsLabel(grandTotal) }}</span>
+          <div *ngIf="currency.hasRate(); else noRate" class="flex justify-between text-lg font-black text-brand-indigo">
+            <span>Total Bs</span><span>{{ currency.bsLabel(grandTotal) }}</span>
           </div>
+          <ng-template #noRate>
+            <p class="text-xs font-semibold text-amber-700 bg-amber-50 rounded-lg px-2 py-1.5">
+              Sin tasa del día: no se puede mostrar ni cobrar en Bs. Cárgala en Admin.
+            </p>
+          </ng-template>
         </div>
 
         <!-- Métodos -->
@@ -260,10 +265,12 @@ import { TableSession, RestaurantTable, Order, PaymentMethod, PaymentEntry, Cred
 
         <!-- Resumen pago -->
         <div class="flex justify-between text-sm font-bold mb-1">
-          <span class="text-gray-500">Pagado</span><span class="text-gray-800">\${{ paidUsd.toFixed(2) }}</span>
+          <span class="text-gray-500">Pagado</span>
+          <span class="text-gray-800">\${{ paidUsd.toFixed(2) }}<span *ngIf="currency.hasRate()"> · {{ currency.bsLabel(paidUsd) }}</span></span>
         </div>
         <div *ngIf="remainingUsd > 0.005" class="flex justify-between text-sm font-bold mb-1">
-          <span class="text-red-500">Falta</span><span class="text-red-600">\${{ remainingUsd.toFixed(2) }}</span>
+          <span class="text-red-500">Falta</span>
+          <span class="text-red-600">\${{ remainingUsd.toFixed(2) }}<span *ngIf="currency.hasRate()"> · {{ currency.bsLabel(remainingUsd) }}</span></span>
         </div>
         <div *ngIf="vueltoUsd > 0.005" class="flex justify-between text-sm font-bold mb-1">
           <span class="text-emerald-600">Vuelto</span>
@@ -534,8 +541,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   methodUsd(key: PaymentMethod): number {
     const raw = Number(this.payInput[key]) || 0;
     const def = this.methodDefs.find(m => m.key === key)!;
-    if (def.cur === 'usd') return raw;
-    return this.currency.rate > 0 ? raw / this.currency.rate : 0;
+    return def.cur === 'usd' ? raw : this.currency.toUsd(raw);
   }
 
   get paidUsd(): number {
