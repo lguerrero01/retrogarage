@@ -240,6 +240,17 @@ export interface CreditCustomer {
   createdAt?: string;
 }
 
+export interface CreditTransaction {
+  id: string;
+  customerId: string;
+  /** reversal = anula el cargo o abono de `reversalOf`. */
+  type: 'charge' | 'payment' | 'reversal';
+  amount: number;
+  note: string;
+  reversalOf: string | null;
+  createdAt: string;
+}
+
 // ── Cuentas del negocio / tesorería (Fase 5d) ───────────────
 export type AccountKind = 'bank' | 'cash' | 'mobile' | 'other';
 export type AccountCurrency = 'USD' | 'BS';
@@ -301,7 +312,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   void_order: 'Ronda anulada', discount: 'Descuento', role_change: 'Cambio de rol',
   cash_base_change: 'Fondo de caja', cash_movement_edit: 'Movimiento editado',
   cash_movement_delete: 'Movimiento borrado', cash_reopen: 'Caja reabierta',
-  merma_reversal: 'Merma deshecha'
+  merma_reversal: 'Merma deshecha', credit_reversal: 'Fiado anulado',
+  credit_customer_delete: 'Cliente de fiado eliminado'
 };
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {

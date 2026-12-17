@@ -113,6 +113,8 @@ export const HELP_GROUPS: HelpGroup[] = [
         '"+ Cliente": nombre, teléfono y límite de crédito.',
         'Desde el cobro de una mesa se carga el consumo a su cuenta.',
         '"Abonar" registra un pago parcial o total.',
+        'El lápiz edita nombre, teléfono y límite. La papelera elimina al cliente, solo si no debe nada.',
+        '"Movimientos" muestra cargos y abonos. "Anular" corrige uno cargado por error: pide un motivo, ajusta el saldo y queda en Auditoría.',
       ],
       tips: ['Arriba ves el total por cobrar de todos los clientes.'] },
   ] },

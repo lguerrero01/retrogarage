@@ -16,6 +16,8 @@ const TONES: Record<string, string> = {
   cash_movement_delete: 'bg-red-50 text-red-600',
   cash_reopen: 'bg-brand-orange/10 text-brand-orange',
   merma_reversal: 'bg-brand-purple/10 text-brand-purple',
+  credit_reversal: 'bg-amber-50 text-amber-700',
+  credit_customer_delete: 'bg-red-50 text-red-600',
 };
 
 const money = (v: unknown) => `$${(Number(v) || 0).toFixed(2)}`;
@@ -45,6 +47,10 @@ function describe(e: AuditEntry): string {
       return `Caja de ${d.cashier || '—'} · diferencial previo ${money(d.differential)}`;
     case 'merma_reversal':
       return `${d.item || 'Insumo'}: vuelven ${d.quantity}${d.responsible ? ' · responsable ' + d.responsible : ''}`;
+    case 'credit_reversal':
+      return `${d.customer || 'Cliente'}: ${d.type === 'charge' ? 'cargo' : 'abono'} de ${money(d.amount)} anulado`;
+    case 'credit_customer_delete':
+      return `${d.customer || 'Cliente'} eliminado · ${d.movements ?? 0} movimiento(s)`;
     default:
       return '';
   }
@@ -65,7 +71,7 @@ function describe(e: AuditEntry): string {
           <lucide-icon [img]="RefreshCw" class="h-4 w-4" [class.animate-spin]="loading"></lucide-icon>Refrescar
         </button>
       </div>
-      <p class="text-sm text-gray-500">Anulaciones, descuentos, cambios de rol, correcciones de caja y mermas deshechas: quién, cuándo y por qué. Últimos {{ limit }} eventos.</p>
+      <p class="text-sm text-gray-500">Anulaciones, descuentos, cambios de rol, correcciones de caja, mermas deshechas y correcciones de fiado: quién, cuándo y por qué. Últimos {{ limit }} eventos.</p>
 
       <div class="flex flex-wrap gap-2">
         <button *ngFor="let f of filters" (click)="filter = f.id" class="chip" [class.chip-on]="filter === f.id">

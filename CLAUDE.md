@@ -138,7 +138,7 @@ instalar nada.
 Migraciones en `supabase/migrations/`, numeradas por fase del plan POS:
 `01a-e` (mesas, sesiones, modificadores, auditoría) · `02a-g` (recetario,
 costo/rendimiento, compras, merma, packaging, deshacer merma, sub-recetas) · `03a/b/d` (tasa, pagos, IVA) ·
-`04, 04a-e` (delivery) · `05a-e` (caja, fiado, reportes X/Z, cuentas, corregir/reabrir caja) ·
+`04, 04a-e` (delivery) · `05a-f` (caja, fiado, reportes X/Z, cuentas, corregir/reabrir caja, editar/anular fiado) ·
 `07a` (roles vía `admin_list_users`/`admin_set_role` + trigger de auditoría) ·
 `07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes).
 
@@ -153,7 +153,8 @@ RPCs (`security definer`): `submit_customer_order`, `submit_payment_proof`,
 `register_purchase`, `produce_batch`, `deduct_inventory_on_order` (trigger),
 `open_cash_register`, `close_cash_register`, `cash_register_report`,
 `update_cash_register_base`, `reopen_cash_register`,
-`charge_to_account`, `register_credit_payment`, `account_move`,
+`charge_to_account`, `register_credit_payment`, `reverse_credit_transaction`,
+`delete_credit_customer`, `account_move`,
 `account_transfer`, `user_role`, `get_my_role`, `is_store_open`.
 
 ⚠️ **El esquema está versionado solo a medias.** `supabase/schema.sql` quedó

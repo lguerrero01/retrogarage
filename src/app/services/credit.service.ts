@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
-import { CreditCustomer } from '../models/types';
+import { CreditCustomer, CreditTransaction } from '../models/types';
 
 function toCustomer(r: any): CreditCustomer {
   return {
@@ -10,6 +10,13 @@ function toCustomer(r: any): CreditCustomer {
     creditLimit: Number(r.credit_limit ?? 0),
     balance: Number(r.balance ?? 0),
     createdAt: r.created_at
+  };
+}
+
+function toTransaction(r: any): CreditTransaction {
+  return {
+    id: r.id, customerId: r.customer_id, type: r.type, amount: Number(r.amount ?? 0),
+    note: r.note ?? '', reversalOf: r.reversal_of ?? null, createdAt: r.created_at
   };
 }
 
@@ -40,6 +47,29 @@ export class CreditService {
     if (changes.phone !== undefined) row.phone = changes.phone;
     if (changes.creditLimit !== undefined) row.credit_limit = changes.creditLimit;
     const { error } = await supabase.from('credit_customers').update(row).eq('id', id);
+    if (error) throw error;
+  }
+
+  /** Elimina un cliente sin deuda (RPC: valida saldo 0 y deja auditoría). */
+  async remove(id: string): Promise<void> {
+    const { error } = await supabase.rpc('delete_credit_customer', { p_customer_id: id });
+    if (error) throw error;
+  }
+
+  async transactions(customerId: string): Promise<CreditTransaction[]> {
+    const { data, error } = await supabase
+      .from('credit_transactions')
+      .select('id, customer_id, type, amount, note, reversal_of, created_at')
+      .eq('customer_id', customerId)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return (data as any[]).map(toTransaction);
+  }
+
+  /** Anula un cargo o abono: revierte el saldo y queda en auditoría con el motivo. */
+  async reverse(txId: string, reason: string): Promise<void> {
+    const { error } = await supabase.rpc('reverse_credit_transaction', { p_tx_id: txId, p_reason: reason });
     if (error) throw error;
   }
 
