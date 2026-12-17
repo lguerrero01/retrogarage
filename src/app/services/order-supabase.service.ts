@@ -90,7 +90,7 @@ export class OrderSupabaseService {
   async archiveOrder(order: Order): Promise<void> {
     const { error: insertError } = await supabase.from('orders_history').insert({
       id: order.id,
-      waiter_id: null,
+      waiter_id: order.waiterId ?? null,
       table_number: parseInt(order.customer.table ?? '0', 10) || 0,
       items: order.items,
       total: order.total,

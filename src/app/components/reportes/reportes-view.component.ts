@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, BarChart3, Download, RefreshCw } from 'lucide-angular';
 import { ReportService, SalesReport, ProductRow } from '../../services/report.service';
 import { PAYMENT_METHOD_LABELS, ORDER_TYPE_LABELS } from '../../models/types';
-import { dayKey, fromDayKey } from '../../utils/date';
+import { addDays, dayKey, daysBetween, fromDayKey } from '../../utils/date';
 import { ToastService } from '../../services/toast.service';
 
 type Preset = 'hoy' | 'ayer' | '7d' | '30d' | 'mes';
@@ -45,30 +45,55 @@ type Preset = 'hoy' | 'ayer' | '7d' | '30d' | 'mes';
       <!-- KPIs -->
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <div class="kpi"><p class="kpi-l">Ventas netas</p><p class="kpi-v">\${{ r.sales | number:'1.2-2' }}</p>
+          <ng-container *ngTemplateOutlet="delta; context: { $implicit: r.sales, prev: prev?.sales }"></ng-container>
           <p *ngIf="r.discounts" class="text-[11px] text-gray-400 mt-0.5">ya restados \${{ r.discounts | number:'1.2-2' }} de descuentos</p></div>
-        <div class="kpi"><p class="kpi-l">Pedidos</p><p class="kpi-v">{{ r.orders }}</p></div>
-        <div class="kpi"><p class="kpi-l">Ticket promedio</p><p class="kpi-v">\${{ r.avgTicket | number:'1.2-2' }}</p></div>
-        <div class="kpi"><p class="kpi-l">Propinas</p><p class="kpi-v">\${{ r.tips | number:'1.2-2' }}</p></div>
+        <div class="kpi"><p class="kpi-l">Pedidos</p><p class="kpi-v">{{ r.orders }}</p>
+          <ng-container *ngTemplateOutlet="delta; context: { $implicit: r.orders, prev: prev?.orders }"></ng-container></div>
+        <div class="kpi"><p class="kpi-l">Ticket promedio</p><p class="kpi-v">\${{ r.avgTicket | number:'1.2-2' }}</p>
+          <ng-container *ngTemplateOutlet="delta; context: { $implicit: r.avgTicket, prev: prev?.avgTicket }"></ng-container></div>
+        <div class="kpi"><p class="kpi-l">Propinas</p><p class="kpi-v">\${{ r.tips | number:'1.2-2' }}</p>
+          <ng-container *ngTemplateOutlet="delta; context: { $implicit: r.tips, prev: prev?.tips }"></ng-container></div>
         <div class="kpi col-span-2 md:col-span-1">
-          <p class="kpi-l">Margen bruto</p>
-          <p class="kpi-v" [class.text-gray-300]="r.margin === null">{{ r.margin !== null ? (r.margin | number:'1.0-0') + '%' : '—' }}</p>
-          <p class="text-[11px] text-gray-400 mt-0.5">{{ r.margin !== null ? 'sobre productos con receta' : 'carga recetas para verlo' }}</p>
+          <p class="kpi-l">Ganancia bruta</p>
+          <ng-container *ngIf="r.margin !== null; else noMargin">
+            <p class="kpi-v">\${{ r.grossProfit | number:'1.2-2' }}</p>
+            <ng-container *ngTemplateOutlet="delta; context: { $implicit: r.grossProfit, prev: prev?.margin !== null ? prev?.grossProfit : null }"></ng-container>
+            <p class="text-[11px] text-gray-400 mt-0.5">margen {{ r.margin | number:'1.0-0' }}% · costo \${{ r.cost | number:'1.2-2' }}</p>
+            <p class="text-[11px] text-gray-400">sobre el {{ r.costedShare | number:'1.0-0' }}% de las ventas (con receta)</p>
+          </ng-container>
+          <ng-template #noMargin><p class="kpi-v text-gray-300">—</p><p class="text-[11px] text-gray-400 mt-0.5">carga recetas para verla</p></ng-template>
         </div>
       </div>
+      <p *ngIf="prev" class="-mt-3 text-[11px] text-gray-400">Flechas: comparado con {{ prevLabel }}.</p>
 
       <div class="grid gap-6 lg:grid-cols-3">
         <!-- Ventas por día -->
         <section class="panel lg:col-span-2">
-          <h2 class="panel-title">Ventas por día</h2>
-          <div class="flex h-48 items-end gap-[2px]" role="list">
-            <div *ngFor="let d of r.byDay" class="group relative flex h-full flex-1 items-end" role="listitem"
-                 [attr.aria-label]="d.label + ': $' + d.sales.toFixed(2)">
-              <div class="w-full rounded-t bg-brand-indigo/80 group-hover:bg-brand-indigo transition-colors"
-                   [style.height.%]="pct(d.sales, r.maxDay)" [style.min-height.px]="d.sales ? 2 : 0"></div>
-              <div class="tip">{{ d.label }}<br><b>\${{ d.sales | number:'1.2-2' }}</b> · {{ d.orders }} ped.</div>
+          <div class="flex items-baseline justify-between gap-2">
+            <h2 class="panel-title">Ventas por día</h2>
+            <span *ngIf="prev" class="flex items-center gap-1 text-[11px] text-gray-400"><span class="inline-block h-0.5 w-3 bg-gray-400"></span>período anterior</span>
+          </div>
+          <p class="mb-2 min-h-5 text-sm text-gray-600">
+            <ng-container *ngIf="selDay !== null && r.byDay[selDay] as d; else dayHint">
+              <b>{{ d.label }}</b>: \${{ d.sales | number:'1.2-2' }} · {{ d.orders }} ped.
+              <span *ngIf="prev?.byDay?.[selDay] as p" class="text-gray-400">· antes \${{ p.sales | number:'1.2-2' }} ({{ p.label }})</span>
+            </ng-container>
+            <ng-template #dayHint><span class="text-gray-400">Toca una barra para ver el detalle.</span></ng-template>
+          </p>
+          <div class="flex gap-2">
+            <ng-container *ngTemplateOutlet="yAxis; context: { $implicit: dayMax }"></ng-container>
+            <div class="relative flex h-48 flex-1 items-end gap-[2px] border-b border-gray-200">
+              <ng-container *ngTemplateOutlet="grid"></ng-container>
+              <button *ngFor="let d of r.byDay; let i = index" type="button" (click)="selDay = i"
+                      class="group relative flex h-full flex-1 items-end" [attr.aria-label]="d.label + ': $' + d.sales.toFixed(2)">
+                <div class="w-full rounded-t transition-colors" [ngClass]="selDay === i ? 'bg-brand-indigo' : 'bg-brand-indigo/70 group-hover:bg-brand-indigo'"
+                     [style.height.%]="pct(d.sales, dayMax)" [style.min-height.px]="d.sales ? 2 : 0"></div>
+                <div *ngIf="prev?.byDay?.[i] as p" class="pointer-events-none absolute inset-x-0 h-0.5 bg-gray-400"
+                     [style.bottom.%]="pct(p.sales, dayMax)"></div>
+              </button>
             </div>
           </div>
-          <div class="mt-1 flex justify-between text-[11px] text-gray-400">
+          <div class="ml-12 mt-1 flex justify-between text-[11px] text-gray-400">
             <span>{{ r.byDay[0].label }}</span><span>{{ r.byDay[r.byDay.length - 1].label }}</span>
           </div>
         </section>
@@ -76,14 +101,22 @@ type Preset = 'hoy' | 'ayer' | '7d' | '30d' | 'mes';
         <!-- Horas pico -->
         <section class="panel">
           <h2 class="panel-title">Horas pico</h2>
-          <div class="flex h-48 items-end gap-[2px]">
-            <div *ngFor="let v of r.byHour; let h = index" class="group relative flex h-full flex-1 items-end">
-              <div class="w-full rounded-t bg-brand-orange/80 group-hover:bg-brand-orange transition-colors"
-                   [style.height.%]="pct(v, r.maxHour)" [style.min-height.px]="v ? 2 : 0"></div>
-              <div class="tip">{{ h }}:00<br><b>\${{ v | number:'1.2-2' }}</b></div>
+          <p class="mb-2 min-h-5 text-sm text-gray-600">
+            <ng-container *ngIf="selHour !== null; else hourHint"><b>{{ selHour }}:00 a {{ selHour + 1 }}:00</b>: \${{ r.byHour[selHour] | number:'1.2-2' }}</ng-container>
+            <ng-template #hourHint><span class="text-gray-400">Toca una barra para ver el monto.</span></ng-template>
+          </p>
+          <div class="flex gap-2">
+            <ng-container *ngTemplateOutlet="yAxis; context: { $implicit: r.maxHour }"></ng-container>
+            <div class="relative flex h-48 flex-1 items-end gap-[2px] border-b border-gray-200">
+              <ng-container *ngTemplateOutlet="grid"></ng-container>
+              <button *ngFor="let v of r.byHour; let h = index" type="button" (click)="selHour = h"
+                      class="group relative flex h-full flex-1 items-end" [attr.aria-label]="h + ':00: $' + v.toFixed(2)">
+                <div class="w-full rounded-t transition-colors" [ngClass]="selHour === h ? 'bg-brand-orange' : 'bg-brand-orange/70 group-hover:bg-brand-orange'"
+                     [style.height.%]="pct(v, r.maxHour)" [style.min-height.px]="v ? 2 : 0"></div>
+              </button>
             </div>
           </div>
-          <div class="mt-1 flex justify-between text-[11px] text-gray-400"><span>0h</span><span>12h</span><span>23h</span></div>
+          <div class="ml-12 mt-1 flex justify-between text-[11px] text-gray-400"><span>0h</span><span>12h</span><span>23h</span></div>
         </section>
       </div>
 
@@ -127,8 +160,50 @@ type Preset = 'hoy' | 'ayer' | '7d' | '30d' | 'mes';
           </section>
         </div>
       </div>
+
+      <!-- Meseros -->
+      <section class="panel overflow-x-auto">
+        <h2 class="panel-title">Ventas por mesero <span class="font-normal normal-case text-gray-400">(cobros de mesa)</span></h2>
+        <p *ngIf="!r.byWaiter.length" class="text-sm text-gray-400">Sin cobros de mesa en este rango.</p>
+        <table *ngIf="r.byWaiter.length" class="w-full text-sm">
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-gray-400">
+            <th class="py-2 font-semibold">Mesero</th><th class="py-2 text-right font-semibold">Mesas</th>
+            <th class="py-2 text-right font-semibold">Vendido</th><th class="py-2 text-right font-semibold">Ticket prom.</th>
+            <th class="py-2 text-right font-semibold">Propinas</th>
+          </tr></thead>
+          <tbody>
+            <tr *ngFor="let w of r.byWaiter" class="border-t border-gray-100">
+              <td class="py-2 pr-2">
+                <div class="font-semibold text-gray-800">{{ w.name }}</div>
+                <div class="mt-1 h-1.5 rounded-full bg-gray-100"><div class="h-full rounded-full bg-brand-orange/70" [style.width.%]="pct(w.sales, r.byWaiter[0].sales)"></div></div>
+              </td>
+              <td class="py-2 text-right tabular-nums">{{ w.tables }}</td>
+              <td class="py-2 text-right font-semibold tabular-nums">\${{ w.sales | number:'1.2-2' }}</td>
+              <td class="py-2 text-right tabular-nums">\${{ w.avgTicket | number:'1.2-2' }}</td>
+              <td class="py-2 text-right tabular-nums">\${{ w.tips | number:'1.2-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
     </ng-container>
   </div>
+
+  <ng-template #delta let-cur let-prev="prev">
+    <p *ngIf="prev !== null && prev !== undefined" class="mt-0.5 text-[11px] font-bold" [ngClass]="cur >= prev ? 'text-emerald-600' : 'text-red-500'">
+      {{ deltaText(cur, prev) }}
+    </p>
+  </ng-template>
+
+  <ng-template #yAxis let-max>
+    <div class="flex h-48 w-10 flex-col justify-between text-right text-[10px] tabular-nums text-gray-400">
+      <span>\${{ max | number:'1.0-0' }}</span><span>\${{ max / 2 | number:'1.0-0' }}</span><span>$0</span>
+    </div>
+  </ng-template>
+
+  <ng-template #grid>
+    <div class="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-gray-100"></div>
+    <div class="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-gray-100"></div>
+  </ng-template>
 
   <ng-template #bars let-rows let-labels="labels">
     <p *ngIf="!rows.length" class="text-sm text-gray-400">Sin datos.</p>
@@ -143,10 +218,6 @@ type Preset = 'hoy' | 'ayer' | '7d' | '30d' | 'mes';
     .kpi { @apply rounded-2xl bg-white px-5 py-4 shadow-sm; }
     .kpi-l { @apply text-xs font-semibold uppercase tracking-wide text-gray-500; }
     .kpi-v { margin-top: .25rem; font-size: 1.5rem; font-weight: 800; color: theme('colors.gray.900'); font-variant-numeric: tabular-nums; }
-    .tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 10; white-space: nowrap;
-           background: theme('colors.gray.900'); color: white; font-size: 11px; line-height: 1.35; padding: 4px 8px; border-radius: 6px;
-           pointer-events: none; opacity: 0; transition: opacity .1s; text-align: center; }
-    .group:hover .tip { opacity: 1; }
   `]
 })
 export class ReportesViewComponent implements OnInit {
@@ -163,6 +234,11 @@ export class ReportesViewComponent implements OnInit {
   fromStr = '';
   toStr = '';
   report: SalesReport | null = null;
+  /** Mismo largo de rango, justo antes: base de las flechas y de la línea gris. */
+  prev: SalesReport | null = null;
+  private days = 0;
+  selDay: number | null = null;
+  selHour: number | null = null;
   loading = false;
   showAll = false;
   private reqId = 0;
@@ -195,8 +271,17 @@ export class ReportesViewComponent implements OnInit {
     const id = ++this.reqId;   // si cambian el rango a mitad de carga, gana el último
     this.loading = true;
     try {
-      const r = await this.reports.build(fromDayKey(this.fromStr), fromDayKey(this.toStr));
-      if (id === this.reqId) this.report = r;
+      const from = fromDayKey(this.fromStr), to = fromDayKey(this.toStr);
+      const days = daysBetween(from, to) + 1;
+      const [r, prev] = await Promise.all([
+        this.reports.build(from, to),
+        this.reports.build(addDays(from, -days), addDays(from, -1), { waiters: false }),
+      ]);
+      if (id !== this.reqId) return;
+      this.report = r;
+      this.prev = prev;
+      this.days = days;
+      this.selDay = this.selHour = null;
     } catch (e: any) {
       if (id === this.reqId) this.toast.error(e?.message ?? 'No se pudo calcular el reporte');
     } finally {
@@ -206,6 +291,17 @@ export class ReportesViewComponent implements OnInit {
 
   trackById = (_: number, p: ProductRow) => p.id;
   pct(v: number, max: number) { return max > 0 ? (v / max) * 100 : 0; }
+
+  get prevLabel(): string { return this.days === 1 ? 'el día anterior' : `los ${this.days} días anteriores`; }
+  get dayMax(): number { return Math.max(this.report?.maxDay ?? 0, this.prev?.maxDay ?? 0); }
+
+  /** "▲ 12%" frente al período anterior. */
+  deltaText(cur: number, prev: number): string {
+    if (prev === 0) return cur > 0 ? '▲ nuevo' : '= igual';
+    const d = ((cur - prev) / Math.abs(prev)) * 100;
+    if (Math.abs(d) < 0.5) return '= igual';
+    return `${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}%`;
+  }
 
   exportCsv() {
     const r = this.report; if (!r) return;

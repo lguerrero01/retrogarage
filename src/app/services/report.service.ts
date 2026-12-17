@@ -2,10 +2,12 @@ import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
 import { PaymentEntry, RecipeIngredient, recipeCost } from '../models/types';
 import { dayKey, startOfDay } from '../utils/date';
+import { UserAdminService } from './user-admin.service';
 
 export interface DayPoint { date: string; label: string; sales: number; orders: number; }
 export interface ProductRow { id: string; name: string; qty: number; revenue: number; cost: number; margin: number | null; }
 export interface NamedAmount { key: string; amount: number; count: number; }
+export interface WaiterRow { name: string; sales: number; tables: number; avgTicket: number; tips: number; }
 
 export interface SalesReport {
   sales: number;           // USD, ventas netas (pedidos - descuentos), sin propinas
@@ -14,6 +16,9 @@ export interface SalesReport {
   avgTicket: number;
   tips: number;
   margin: number | null;   // % sobre productos con receta; null si ninguno tiene
+  cost: number;            // USD, costo de lo vendido (solo productos con receta)
+  grossProfit: number;     // USD, ingreso - costo de esos mismos productos
+  costedShare: number;     // % de las ventas que tienen receta (cobertura del margen)
   byDay: DayPoint[];
   maxDay: number;
   byHour: number[];        // 24 posiciones, ventas USD
@@ -21,6 +26,7 @@ export interface SalesReport {
   products: ProductRow[];  // ordenados por ingreso
   byType: NamedAmount[];
   byMethod: NamedAmount[];
+  byWaiter: WaiterRow[];   // cobros de mesa por mesero de la mesa, ordenados por venta
 }
 
 const DAY_MS = 86_400_000;
@@ -37,10 +43,17 @@ const ORDER_COLS = 'id, total, items, order_type, created_at';
  */
 @Injectable({ providedIn: 'root' })
 export class ReportService {
-  private costCache?: { at: number; byProduct: Map<string, number> };
+  // Se cachea la promesa (no el resultado) para que dos build() en paralelo compartan el fetch.
+  private costCache?: { at: number; byProduct: Promise<Map<string, number>> };
+  private staffCache?: { at: number; names: Promise<Map<string, string>> };
 
-  /** from/to: cualquier hora de esos días locales; el rango incluye ambos. */
-  async build(from: Date, to: Date): Promise<SalesReport> {
+  constructor(private users: UserAdminService) {}
+
+  /**
+   * from/to: cualquier hora de esos días locales; el rango incluye ambos.
+   * `waiters: false` salta el desglose por mesero (p. ej. el período de comparación).
+   */
+  async build(from: Date, to: Date, opts: { waiters?: boolean } = {}): Promise<SalesReport> {
     const start = startOfDay(from);
     const end = new Date(startOfDay(to).getTime() + DAY_MS);
     const s = start.toISOString(), e = end.toISOString();
@@ -103,6 +116,8 @@ export class ReportService {
     return {
       sales, discounts, orders: count, avgTicket: count ? sales / count : 0, tips,
       margin: marginPct(costedRevenue, cost),
+      cost, grossProfit: costedRevenue - cost,
+      costedShare: gross > 0 ? (costedRevenue / gross) * 100 : 0,
       byDay, maxDay: Math.max(0, ...byDay.map(d => d.sales)),
       byHour, maxHour: Math.max(0, ...byHour),
       products: [...products.values()]
@@ -110,12 +125,57 @@ export class ReportService {
         .sort((a, b) => b.revenue - a.revenue),
       byType: sortDesc(types),
       byMethod: sortDesc(methods),
+      byWaiter: opts.waiters === false ? [] : await this.byWaiter(pays),
     };
   }
 
+  /** Cobros de mesa por el mesero de la mesa (sesión); si no hay sesión, quien cobró. */
+  private async byWaiter(pays: any[]): Promise<WaiterRow[]> {
+    const ids = [...new Set(pays.map(p => p.session_id).filter(Boolean))] as string[];
+    const [sessions, names] = await Promise.all([
+      Promise.all(chunks(ids, 100).map(async part => {
+        const { data, error } = await supabase.from('table_sessions').select('id, waiter_id').in('id', part);
+        if (error) throw error;
+        return data ?? [];
+      })).then(r => new Map<string, string>(r.flat().map(x => [x.id, x.waiter_id]))),
+      this.staffNames(),
+    ]);
+    const rows = new Map<string, WaiterRow>();
+    for (const p of pays) {
+      const wid = sessions.get(p.session_id);
+      const key = wid ?? `name:${p.waiter_name ?? ''}`;   // por id: dos homónimos no se mezclan
+      const w = rows.get(key) ?? { name: (wid && names.get(wid)) || p.waiter_name || 'Sin mesero', sales: 0, tables: 0, avgTicket: 0, tips: 0 };
+      w.sales += (Number(p.subtotal) || 0) - (Number(p.discount) || 0);
+      w.tables++;
+      w.tips += Number(p.tip) || 0;
+      rows.set(key, w);
+    }
+    return [...rows.values()]
+      .map(w => ({ ...w, avgTicket: w.tables ? w.sales / w.tables : 0 }))
+      .sort((a, b) => b.sales - a.sales);
+  }
+
+  /** Nombre de cada usuario (RPC admin_list_users, cacheado unos minutos). */
+  private staffNames(): Promise<Map<string, string>> {
+    if (!this.staffCache || Date.now() - this.staffCache.at >= COST_TTL_MS) {
+      const names = this.users.list().then(us => new Map(us.map(u => [u.id, u.name])));
+      names.catch(() => (this.staffCache = undefined));
+      this.staffCache = { at: Date.now(), names };
+    }
+    return this.staffCache.names;
+  }
+
   /** Costo por unidad de cada producto con receta (cacheado unos minutos). */
-  private async unitCosts(): Promise<Map<string, number>> {
-    if (this.costCache && Date.now() - this.costCache.at < COST_TTL_MS) return this.costCache.byProduct;
+  private unitCosts(): Promise<Map<string, number>> {
+    if (!this.costCache || Date.now() - this.costCache.at >= COST_TTL_MS) {
+      const byProduct = this.fetchUnitCosts();
+      byProduct.catch(() => (this.costCache = undefined));
+      this.costCache = { at: Date.now(), byProduct };
+    }
+    return this.costCache.byProduct;
+  }
+
+  private async fetchUnitCosts(): Promise<Map<string, number>> {
     const [prods, inv] = await Promise.all([
       supabase.from('products').select('id, recipe'),
       supabase.from('inventory_items').select('id, cost, yield_factor'),
@@ -127,7 +187,6 @@ export class ReportService {
     for (const p of (prods.data ?? []) as { id: string; recipe: RecipeIngredient[] | null }[]) {
       if (p.recipe?.length) byProduct.set(p.id, recipeCost(p.recipe, items));
     }
-    this.costCache = { at: Date.now(), byProduct };
     return byProduct;
   }
 }
@@ -141,6 +200,12 @@ async function fetchAll(q: (range: [number, number]) => PromiseLike<{ data: any[
     out.push(...(data ?? []));
     if (!data || data.length < PAGE) return out;
   }
+}
+
+function chunks<T>(xs: T[], n: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));
+  return out;
 }
 
 function marginPct(revenue: number, cost: number): number | null { return revenue > 0 ? (1 - cost / revenue) * 100 : null; }
