@@ -1,7 +1,7 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, Plus, Minus, Edit, Trash2, History, AlertTriangle, ShoppingCart } from 'lucide-angular';
-import { InventoryItem, realUnitCost } from '../../models/types';
+import { LucideAngularModule, Plus, Minus, Edit, Trash2, History, AlertTriangle, ShoppingCart, ChefHat } from 'lucide-angular';
+import { InventoryItem, isPrep, realUnitCost } from '../../models/types';
 
 @Component({
   selector: 'app-inventory-item-card',
@@ -17,6 +17,7 @@ import { InventoryItem, realUnitCost } from '../../models/types';
             <h3 class="font-extrabold text-gray-900 truncate">{{ item.name }}</h3>
             <p class="text-xs text-gray-400 font-medium mt-0.5">
               {{ item.category || 'Sin categoría' }}
+              <span *ngIf="prep" class="ml-1 text-brand-purple font-bold">· Preparación</span>
             </p>
           </div>
           <span class="flex-shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full" [class]="badgeClass">
@@ -52,7 +53,12 @@ import { InventoryItem, realUnitCost } from '../../models/types';
           </button>
         </div>
 
-        <button *ngIf="isAdmin" (click)="purchase.emit()"
+        <button *ngIf="prep" (click)="produce.emit()"
+          class="mt-2 w-full flex items-center justify-center gap-1.5 bg-brand-purple hover:bg-brand-purple/90 text-white text-sm font-semibold py-2 rounded-xl press-effect transition-colors">
+          <lucide-icon [img]="ChefHat" class="h-4 w-4"></lucide-icon> Producir lote
+        </button>
+
+        <button *ngIf="isAdmin && !prep" (click)="purchase.emit()"
           class="mt-2 w-full flex items-center justify-center gap-1.5 border-2 border-green-600 text-green-700 hover:bg-green-50 text-sm font-semibold py-2 rounded-xl press-effect transition-colors">
           <lucide-icon [img]="ShoppingCart" class="h-4 w-4"></lucide-icon> Registrar compra
         </button>
@@ -81,6 +87,7 @@ export class InventoryItemCardComponent {
 
   @Output() movement = new EventEmitter<'entrada' | 'salida'>();
   @Output() purchase = new EventEmitter<void>();
+  @Output() produce = new EventEmitter<void>();
   @Output() edit = new EventEmitter<void>();
   @Output() remove = new EventEmitter<void>();
   @Output() history = new EventEmitter<void>();
@@ -92,8 +99,11 @@ export class InventoryItemCardComponent {
   History = History;
   AlertTriangle = AlertTriangle;
   ShoppingCart = ShoppingCart;
+  ChefHat = ChefHat;
 
   get realCost(): number { return realUnitCost(this.item); }
+
+  get prep(): boolean { return isPrep(this.item); }
 
   get isOut(): boolean {
     return this.item.quantity <= 0;

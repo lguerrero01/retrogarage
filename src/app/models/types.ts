@@ -353,6 +353,10 @@ export interface InventoryItem {
   notes: string;
   cost: number;          // costo por unidad (bruto/compra)
   yieldFactor: number;   // % de rendimiento (100 = sin merma)
+  /** Si tiene receta es una preparación (sub-receta): cantidades por lote. */
+  recipe?: RecipeIngredient[];
+  /** Cuánto rinde un lote de la receta, en la unidad del ítem. */
+  batchYield?: number;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -373,6 +377,28 @@ export interface InventoryMovement {
 export function realUnitCost(i: Pick<InventoryItem, 'cost' | 'yieldFactor'>): number {
   const y = Number(i.yieldFactor) || 100;
   return y > 0 ? (Number(i.cost) || 0) / (y / 100) : 0;
+}
+
+/** Cantidad bruta a descontar para obtener `netQty` aprovechable. Igual que en los RPC de SQL. */
+export function grossQty(netQty: number, i: Pick<InventoryItem, 'yieldFactor'> | undefined): number {
+  return netQty / ((Number(i?.yieldFactor) || 100) / 100);
+}
+
+/** Deja solo los ingredientes con insumo y cantidad > 0 (lo que se guarda). */
+export function cleanRecipe(recipe: RecipeIngredient[] | null | undefined): RecipeIngredient[] {
+  return (recipe ?? [])
+    .filter(r => r.itemId && (Number(r.qty) || 0) > 0)
+    .map(r => ({ itemId: r.itemId, itemName: r.itemName, qty: Number(r.qty), unit: r.unit ?? '' }));
+}
+
+/** Un insumo con receta es una preparación que se produce por lotes. */
+export function isPrep(i: Pick<InventoryItem, 'recipe'>): boolean {
+  return (i.recipe?.length ?? 0) > 0;
+}
+
+/** Costo de una unidad de la preparación: receta del lote / rendimiento. Igual que produce_batch en SQL. */
+export function prepUnitCost(recipe: RecipeIngredient[] | null | undefined, batchYield: number | undefined, itemsById: Map<string, Pick<InventoryItem, 'cost' | 'yieldFactor'>>): number {
+  return recipeCost(recipe, itemsById) / (Number(batchYield) || 1);
 }
 
 /** Costo de una unidad del producto según su receta. Mismo cálculo que el descuento de stock en SQL. */

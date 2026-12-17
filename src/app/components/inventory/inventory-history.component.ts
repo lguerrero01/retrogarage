@@ -7,8 +7,8 @@ import { InventoryService } from '../../services/inventory.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { ToastService } from '../../services/toast.service';
 
-/** Las salidas que genera una venta las escribe la base, no son mermas. */
-const AUTO_SALIDA = /^(Venta|Packaging) /;
+/** Las salidas de una venta o de una producción las escribe la base, no son mermas. */
+const AUTO_SALIDA = /^(Venta|Packaging|Producción) /;
 
 @Component({
   selector: 'app-inventory-history',

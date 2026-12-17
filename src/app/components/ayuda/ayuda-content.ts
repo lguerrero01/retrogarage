@@ -80,11 +80,14 @@ export const HELP_GROUPS: HelpGroup[] = [
       steps: [
         '"Nuevo ítem": nombre, unidad, stock mínimo, costo y % de rendimiento (lo que se aprovecha tras la merma).',
         '"Registrar compra" suma stock y actualiza el costo.',
+        'Preparaciones (sub-recetas, como la cebolla caramelizada): al crear el ítem marca "Es una preparación", carga los ingredientes de un lote y cuánto rinde.',
+        'Cuando cocinas un lote toca "Producir lote": se descuentan los ingredientes, sube el stock de la preparación y su costo se calcula solo.',
         '"Entrada" y "Salida" sirven para ajustes manuales (mermas, conteos).',
         '"Historial" muestra cada movimiento con fecha y responsable.',
         'Si una merma se cargó por error, en "Historial" toca "Deshacer": el stock vuelve y queda en auditoría.',
       ],
-      tips: ['Las recetas se cargan en Admin, al editar cada producto. Con ellas ves costo y margen.'] },
+      tips: ['Las recetas se cargan en Admin, al editar cada producto. Con ellas ves costo y margen.',
+        'Una preparación se usa en la receta de un producto como cualquier otro insumo.'] },
   ] },
   { id: 'caja', label: 'Caja', topics: [
     { id: 'caja', title: 'Caja', route: '/caja', roles: ['admin', 'cashier'],

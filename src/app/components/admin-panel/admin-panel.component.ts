@@ -14,7 +14,7 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
 import { LandingConfigComponent } from '../landing-config/landing-config.component';
 import { supabase } from '../../config/supabase.client';
-import { MenuItem, ModifierGroup, ModifierOption, RecipeIngredient, InventoryItem, recipeCost } from '../../models/types';
+import { MenuItem, ModifierGroup, ModifierOption, RecipeIngredient, InventoryItem, recipeCost, cleanRecipe } from '../../models/types';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -464,9 +464,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
       .filter(g => g.name && g.options.length);
 
     // Limpia la receta (ingredientes sin ítem o cantidad)
-    const recipe = (this.formData.recipe ?? [])
-      .filter(r => r.itemId && (Number(r.qty) || 0) > 0)
-      .map(r => ({ itemId: r.itemId, itemName: r.itemName, qty: Number(r.qty), unit: r.unit ?? '' }));
+    const recipe = cleanRecipe(this.formData.recipe);
 
     const payload: Partial<MenuItem> = {
       ...this.formData,

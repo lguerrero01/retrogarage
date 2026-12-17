@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { supabase } from '../config/supabase.client';
-import { InventoryItem, InventoryMovement, InventoryMovementType } from '../models/types';
+import { InventoryItem, InventoryMovement, InventoryMovementType, RecipeIngredient } from '../models/types';
 import { SupabaseRealtimeService } from './supabase-realtime.service';
 import { AuthService } from './auth.service';
 
@@ -15,6 +15,8 @@ interface DbItem {
   notes: string;
   cost?: number;
   yield_factor?: number;
+  recipe?: RecipeIngredient[];
+  batch_yield?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -42,6 +44,8 @@ function toItem(r: DbItem): InventoryItem {
     notes: r.notes ?? '',
     cost: Number(r.cost ?? 0),
     yieldFactor: Number(r.yield_factor ?? 100),
+    recipe: r.recipe ?? [],
+    batchYield: Number(r.batch_yield ?? 1),
     createdAt: r.created_at,
     updatedAt: r.updated_at
   };
@@ -57,6 +61,8 @@ function toItemRow(i: Partial<InventoryItem>): Partial<DbItem> {
   if (i.notes !== undefined) row.notes = i.notes;
   if (i.cost !== undefined) row.cost = i.cost;
   if (i.yieldFactor !== undefined) row.yield_factor = i.yieldFactor;
+  if (i.recipe !== undefined) row.recipe = i.recipe;
+  if (i.batchYield !== undefined) row.batch_yield = i.batchYield;
   return row;
 }
 
@@ -161,6 +167,13 @@ export class InventoryService {
       p_orig_amount: origAmount
     });
     if (error) throw error;
+  }
+
+  /** Produce un lote de una preparación vía RPC: descuenta ingredientes, suma stock y devuelve el costo unitario. */
+  async produceBatch(itemId: string, quantity: number): Promise<number> {
+    const { data, error } = await supabase.rpc('produce_batch', { p_item_id: itemId, p_quantity: quantity });
+    if (error) throw error;
+    return Number(data ?? 0);
   }
 
   async getMovements(itemId?: string, fromDate?: string): Promise<InventoryMovement[]> {

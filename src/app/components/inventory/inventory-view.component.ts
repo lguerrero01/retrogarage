@@ -13,6 +13,7 @@ import { InventoryItemCardComponent } from './inventory-item-card.component';
 import { InventoryItemFormComponent } from './inventory-item-form.component';
 import { InventoryMovementModalComponent } from './inventory-movement-modal.component';
 import { InventoryPurchaseModalComponent } from './inventory-purchase-modal.component';
+import { InventoryProduceModalComponent } from './inventory-produce-modal.component';
 import { InventoryHistoryComponent } from './inventory-history.component';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
 
@@ -22,7 +23,7 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
   imports: [
     CommonModule, FormsModule, LucideAngularModule,
     InventoryItemCardComponent, InventoryItemFormComponent,
-    InventoryMovementModalComponent, InventoryPurchaseModalComponent,
+    InventoryMovementModalComponent, InventoryPurchaseModalComponent, InventoryProduceModalComponent,
     InventoryHistoryComponent, SkeletonCardComponent
   ],
   template: `
@@ -108,6 +109,7 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
             [item]="item" [isAdmin]="isAdmin"
             (movement)="openMovement(item, $event)"
             (purchase)="purchaseItem = item"
+            (produce)="produceItem = item"
             (edit)="openForm(item)"
             (remove)="confirmDelete(item)"
             (history)="openHistory(item)">
@@ -119,6 +121,7 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
     <!-- Modales -->
     <app-inventory-item-form *ngIf="showForm"
       [item]="editing"
+      [items]="items"
       (save)="saveItem($event)"
       (close)="showForm = false">
     </app-inventory-item-form>
@@ -135,6 +138,13 @@ import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
       (submitPurchase)="savePurchase($event)"
       (close)="purchaseItem = null">
     </app-inventory-purchase-modal>
+
+    <app-inventory-produce-modal *ngIf="produceItem"
+      [item]="produceItem"
+      [items]="items"
+      (produce)="saveProduction($event)"
+      (close)="produceItem = null">
+    </app-inventory-produce-modal>
 
     <app-inventory-history *ngIf="showHistory"
       [item]="historyItem"
@@ -163,6 +173,7 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   movementItem: InventoryItem | null = null;
   movementType: InventoryMovementType | null = null;
   purchaseItem: InventoryItem | null = null;
+  produceItem: InventoryItem | null = null;
 
   showHistory = false;
   historyItem: InventoryItem | null = null;
@@ -255,6 +266,18 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
       this.purchaseItem = null;
     } catch (e: any) {
       this.toast.error(e?.message ?? 'No se pudo registrar la compra');
+    }
+  }
+
+  async saveProduction(quantity: number): Promise<void> {
+    const item = this.produceItem;
+    if (!item) return;
+    try {
+      const cost = await this.inventory.produceBatch(item.id, quantity);
+      this.toast.success(`Producido: ${quantity} ${item.unit} de ${item.name} · $${cost.toFixed(2)}/${item.unit}`);
+      this.produceItem = null;
+    } catch (e: any) {
+      this.toast.error(e?.message ?? 'No se pudo producir');
     }
   }
 

@@ -1,8 +1,8 @@
 import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, X, Save } from 'lucide-angular';
-import { InventoryItem, realUnitCost } from '../../models/types';
+import { LucideAngularModule, X, Save, Plus, Trash2, ChefHat } from 'lucide-angular';
+import { InventoryItem, RecipeIngredient, cleanRecipe, prepUnitCost, realUnitCost } from '../../models/types';
 
 @Component({
   selector: 'app-inventory-item-form',
@@ -56,8 +56,52 @@ import { InventoryItem, realUnitCost } from '../../models/types';
             </div>
           </div>
 
+          <!-- Sub-receta -->
+          <div class="rounded-xl border p-3 space-y-3" [class]="isPrep ? 'border-brand-purple/40 bg-brand-purple/5' : 'border-gray-200'">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" [(ngModel)]="isPrep" name="isPrep" class="h-4 w-4 accent-brand-purple">
+              <lucide-icon [img]="ChefHat" class="h-4 w-4 text-brand-purple"></lucide-icon>
+              <span class="text-sm font-semibold text-gray-700">Es una preparación (sub-receta)</span>
+            </label>
+            <p class="text-xs text-gray-500 -mt-1">
+              Se elabora en cocina con otros insumos, como una salsa o la cebolla caramelizada.
+              Su stock sube al tocar "Producir lote".
+            </p>
+
+            <ng-container *ngIf="isPrep">
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Un lote rinde ({{ model.unit || 'unidad' }})</label>
+                <input [(ngModel)]="batchYield" name="batchYield" type="number" min="0.0001" step="0.01"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-brand-orange focus:border-transparent">
+              </div>
+
+              <p class="text-xs font-semibold text-gray-600">Ingredientes de un lote</p>
+              <div *ngFor="let ing of recipe; let i = index" class="flex items-center gap-2">
+                <select [(ngModel)]="ing.itemId" [name]="'ing' + i" (ngModelChange)="onIngredientChange(ing)"
+                  class="flex-1 min-w-0 border border-gray-300 rounded-lg px-2 py-2 text-sm">
+                  <option value="" disabled>Insumo…</option>
+                  <option *ngFor="let it of ingredientOptions" [value]="it.id">{{ it.name }}</option>
+                </select>
+                <input [(ngModel)]="ing.qty" [name]="'qty' + i" type="number" min="0" step="0.001"
+                  class="w-20 border border-gray-300 rounded-lg px-2 py-2 text-sm">
+                <span class="w-10 text-xs text-gray-500 truncate">{{ ing.unit }}</span>
+                <button type="button" (click)="recipe.splice(i, 1)" title="Quitar"
+                  class="p-2 text-red-600 hover:bg-red-50 rounded-lg press-effect">
+                  <lucide-icon [img]="Trash2" class="h-4 w-4"></lucide-icon>
+                </button>
+              </div>
+              <button type="button" (click)="recipe.push({ itemId: '', itemName: '', qty: 0, unit: '' })"
+                class="w-full flex items-center justify-center gap-1.5 border border-dashed border-brand-purple/50 text-brand-purple text-sm font-semibold py-2 rounded-lg press-effect hover:bg-brand-purple/5">
+                <lucide-icon [img]="Plus" class="h-4 w-4"></lucide-icon> Agregar ingrediente
+              </button>
+              <p class="text-xs text-gray-600">
+                Costo calculado: <span class="font-bold">\${{ prepCost.toFixed(4) }}</span> / {{ model.unit || 'unidad' }}
+              </p>
+            </ng-container>
+          </div>
+
           <div class="grid grid-cols-2 gap-3">
-            <div>
+            <div *ngIf="!isPrep">
               <label class="block text-sm font-semibold text-gray-700 mb-1">Costo / {{ model.unit || 'unidad' }}</label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
@@ -65,13 +109,13 @@ import { InventoryItem, realUnitCost } from '../../models/types';
                   class="w-full border border-gray-300 rounded-lg pl-7 pr-3 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
               </div>
             </div>
-            <div>
+            <div [class.col-span-2]="isPrep">
               <label class="block text-sm font-semibold text-gray-700 mb-1">Rendimiento %</label>
               <input [(ngModel)]="model.yieldFactor" name="yieldFactor" type="number" min="1" max="100" step="0.5"
                 class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
             </div>
           </div>
-          <p *ngIf="realCost > 0" class="text-xs text-gray-500 -mt-2">
+          <p *ngIf="!isPrep && realCost > 0" class="text-xs text-gray-500 -mt-2">
             Costo real (con merma): <span class="font-bold text-gray-700">\${{ realCost.toFixed(4) }}</span> / {{ model.unit || 'unidad' }}
           </p>
 
@@ -87,7 +131,7 @@ import { InventoryItem, realUnitCost } from '../../models/types';
               class="flex-1 py-3 rounded-xl font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 press-effect transition-colors">
               Cancelar
             </button>
-            <button type="submit" [disabled]="!model.name.trim() || saving"
+            <button type="submit" [disabled]="!canSave"
               class="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold bg-brand-indigo hover:bg-brand-indigo/90 text-white press-effect transition-colors disabled:opacity-50">
               <lucide-icon [img]="Save" class="h-4 w-4"></lucide-icon>
               {{ saving ? 'Guardando...' : 'Guardar' }}
@@ -100,12 +144,21 @@ import { InventoryItem, realUnitCost } from '../../models/types';
 })
 export class InventoryItemFormComponent implements OnInit {
   @Input() item: InventoryItem | null = null;
+  /** Todo el inventario, para elegir los ingredientes de una preparación. */
+  @Input() items: InventoryItem[] = [];
   @Output() save = new EventEmitter<Partial<InventoryItem>>();
   @Output() close = new EventEmitter<void>();
 
   X = X;
   Save = Save;
+  Plus = Plus;
+  Trash2 = Trash2;
+  ChefHat = ChefHat;
   saving = false;
+
+  isPrep = false;
+  recipe: RecipeIngredient[] = [];
+  batchYield = 1;
 
   model: Omit<InventoryItem, 'id'> = {
     name: '', category: '', unit: 'unidad',
@@ -114,7 +167,26 @@ export class InventoryItemFormComponent implements OnInit {
 
   get realCost(): number { return realUnitCost(this.model); }
 
+  /** Cualquier insumo menos el propio ítem. */
+  ingredientOptions: InventoryItem[] = [];
+  private byId = new Map<string, InventoryItem>();
+
+  get canSave(): boolean {
+    return !!this.model.name.trim() && !this.saving && (!this.isPrep || cleanRecipe(this.recipe).length > 0);
+  }
+
+  get prepCost(): number {
+    return prepUnitCost(cleanRecipe(this.recipe), this.batchYield, this.byId);
+  }
+
+  onIngredientChange(ing: RecipeIngredient): void {
+    const it = this.byId.get(ing.itemId);
+    if (it) { ing.itemName = it.name; ing.unit = it.unit; }
+  }
+
   ngOnInit(): void {
+    this.byId = new Map(this.items.map(i => [i.id, i]));
+    this.ingredientOptions = this.items.filter(i => i.id !== this.item?.id);
     if (this.item) {
       this.model = {
         name: this.item.name,
@@ -126,11 +198,15 @@ export class InventoryItemFormComponent implements OnInit {
         cost: this.item.cost ?? 0,
         yieldFactor: this.item.yieldFactor ?? 100
       };
+      this.recipe = (this.item.recipe ?? []).map(r => ({ ...r }));
+      this.isPrep = this.recipe.length > 0;
+      this.batchYield = this.item.batchYield || 1;
     }
   }
 
   submit(): void {
-    if (!this.model.name.trim() || this.saving) return;
+    if (!this.canSave) return;
+    const recipe = this.isPrep ? cleanRecipe(this.recipe) : [];
     this.saving = true;
     const payload: Partial<InventoryItem> = {
       name: this.model.name.trim(),
@@ -139,8 +215,12 @@ export class InventoryItemFormComponent implements OnInit {
       minQuantity: Number(this.model.minQuantity) || 0,
       notes: (this.model.notes || '').trim(),
       cost: Number(this.model.cost) || 0,
-      yieldFactor: Number(this.model.yieldFactor) || 100
+      yieldFactor: Number(this.model.yieldFactor) || 100,
+      recipe,
+      batchYield: Number(this.batchYield) || 1
     };
+    // El costo de una preparación sale de su receta
+    if (recipe.length) payload.cost = Math.round(this.prepCost * 1e4) / 1e4;
     if (!this.item) payload.quantity = Number(this.model.quantity) || 0;
     this.save.emit(payload);
   }
