@@ -85,9 +85,6 @@ export class InventoryService {
   private itemsSubject = new BehaviorSubject<InventoryItem[]>([]);
   items$ = this.itemsSubject.asObservable();
 
-  private lowStockSubject = new BehaviorSubject<InventoryItem[]>([]);
-  lowStock$ = this.lowStockSubject.asObservable();
-
   private loadedSubject = new BehaviorSubject<boolean>(false);
   loaded$ = this.loadedSubject.asObservable();
 
@@ -105,7 +102,6 @@ export class InventoryService {
     this.realtime.listenToTable<DbItem & { id: string }>('inventory_items', rows => {
       const items = rows.map(toItem).sort((a, b) => a.name.localeCompare(b.name));
       this.itemsSubject.next(items);
-      this.lowStockSubject.next(items.filter(i => i.quantity <= i.minQuantity));
       this.loadedSubject.next(true);
     });
   }

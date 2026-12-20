@@ -31,7 +31,7 @@ import { InventoryItem, InventoryMovementType } from '../../models/types';
             </button>
             <button (click)="type = 'salida'" [class]="tabClass('salida', 'orange')"
               class="flex flex-col items-center gap-1 py-3 rounded-xl font-semibold text-sm press-effect transition-all">
-              <lucide-icon [img]="Minus" class="h-5 w-5"></lucide-icon> Salida
+              <lucide-icon [img]="Minus" class="h-5 w-5"></lucide-icon> Merma
             </button>
             <button (click)="type = 'ajuste'" [class]="tabClass('ajuste', 'purple')"
               class="flex flex-col items-center gap-1 py-3 rounded-xl font-semibold text-sm press-effect transition-all">
@@ -45,6 +45,13 @@ import { InventoryItem, InventoryMovementType } from '../../models/types';
             </label>
             <input [(ngModel)]="quantity" type="number" min="0" step="0.01"
               class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
+            <!-- Sumas rápidas para la tablet -->
+            <div class="flex gap-2 mt-2">
+              <button *ngFor="let n of quickSteps" type="button" (click)="addQty(n)"
+                class="flex-1 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold press-effect">+{{ n }}</button>
+              <button type="button" (click)="quantity = null" title="Borrar cantidad"
+                class="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-500 text-sm font-bold press-effect">0</button>
+            </div>
             <p *ngIf="type !== 'ajuste'" class="text-xs text-gray-400 mt-1">
               Quedará en: <strong>{{ projected }} {{ item.unit }}</strong>
             </p>
@@ -108,6 +115,11 @@ export class InventoryMovementModalComponent {
   saving = false;
 
   readonly mermaReasons = ['Se quemó', 'Se venció', 'Dañado', 'Conteo físico'];
+  readonly quickSteps = [1, 5, 10];
+
+  addQty(n: number): void {
+    this.quantity = (Number(this.quantity) || 0) + n;
+  }
 
   get valid(): boolean {
     return this.quantity !== null && Number(this.quantity) >= 0 &&

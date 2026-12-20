@@ -387,6 +387,23 @@ export interface InventoryMovement {
   /** Si esta entrada deshace una merma, el id de esa merma. */
   reversalOf?: string | null;
 }
+// ── Estado de stock (tarjeta, lista, contadores y orden por urgencia) ──
+export type StockStatus = 'out' | 'low' | 'ok';
+
+export function stockStatus(i: Pick<InventoryItem, 'quantity' | 'minQuantity'>): StockStatus {
+  if (i.quantity <= 0) return 'out';
+  return i.quantity <= i.minQuantity ? 'low' : 'ok';
+}
+
+export const STOCK_STATUS_LABEL: Record<StockStatus, string> = { out: 'Agotado', low: 'Bajo', ok: 'En stock' };
+
+/** Relleno de la barra de stock (0–100). El mínimo cae en la mitad de la barra. */
+export function stockPercent(i: Pick<InventoryItem, 'quantity' | 'minQuantity'>): number {
+  if (i.quantity <= 0) return 0;
+  if (i.minQuantity <= 0) return 100;
+  return Math.min(100, (i.quantity / (i.minQuantity * 2)) * 100);
+}
+
 /** Costo real por unidad de un insumo, con la merma (yieldFactor = % aprovechable). */
 export function realUnitCost(i: Pick<InventoryItem, 'cost' | 'yieldFactor'>): number {
   const y = Number(i.yieldFactor) || 100;
