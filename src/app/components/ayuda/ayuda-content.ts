@@ -157,6 +157,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       steps: [
         '"Agregar producto": nombre, precio, foto, categoría, ingredientes, opciones con precio extra y receta (insumos que consume).',
         'Con la receta cargada, el formulario muestra costo y margen del producto.',
+        'Variantes con stock propio (sabores de refresco, modelos de sticker): crea un producto, p. ej. "Refresco 1lt", con un grupo obligatorio "Sabor" y en cada opción elige en "Descuenta" su insumo. Al vender se descuenta el sabor elegido.',
         'Categorías, Empaque (envases para delivery) y Landing (la portada pública).',
         'Tasa del día: Bs por $; se usa en todos los cobros y tickets.',
         '"Clientes registrados" muestra quién tiene cuenta.',

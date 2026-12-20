@@ -2,6 +2,8 @@
 export interface ModifierOption {
   name: string;
   price?: number;   // sobreprecio opcional (ej. extra tocineta +1.00)
+  /** Insumos que descuenta al venderse (variante: sabor de refresco, modelo de sticker…). */
+  recipe?: RecipeIngredient[];
 }
 
 export interface ModifierGroup {

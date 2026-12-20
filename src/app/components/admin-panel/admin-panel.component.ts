@@ -346,7 +346,17 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
   }
 
   private cloneGroups(groups?: ModifierGroup[]): ModifierGroup[] {
-    return (groups ?? []).map(g => ({ ...g, options: g.options.map(o => ({ ...o })) }));
+    return (groups ?? []).map(g => ({
+      ...g,
+      options: g.options.map(o => this.newOption(o))
+    }));
+  }
+
+  /** Opción editable: siempre con un renglón de insumo (la UI maneja uno por
+   *  opción; vacío no se guarda gracias a cleanRecipe). */
+  private newOption(o: ModifierOption = { name: '', price: 0 }): ModifierOption {
+    const stock = o.recipe?.[0] ?? { itemId: '', itemName: '', qty: 1, unit: '' };
+    return { ...o, recipe: [{ ...stock }] };
   }
 
   // --- Editor de modificadores ---
@@ -367,7 +377,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
       required: false,
       min: 0,
       max: 1,
-      options: [{ name: '', price: 0 }]
+      options: [this.newOption()]
     });
   }
 
@@ -376,7 +386,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
   }
 
   addModOption(group: ModifierGroup) {
-    group.options.push({ name: '', price: 0 });
+    group.options.push(this.newOption());
   }
 
   removeModOption(group: ModifierGroup, j: number) {
@@ -459,8 +469,11 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
       : [];
 
     // Limpia grupos vacíos y opciones sin nombre
-    const modifierGroups = this.cloneGroups(this.formData.modifierGroups)
-      .map(g => ({ ...g, name: g.name.trim(), options: g.options.filter(o => o.name.trim()).map(o => ({ name: o.name.trim(), price: Number(o.price) || 0 })) }))
+    const modifierGroups = (this.formData.modifierGroups ?? [])
+      .map(g => ({ ...g, name: g.name.trim(), options: g.options.filter(o => o.name.trim()).map(o => {
+        const recipe = cleanRecipe(o.recipe);
+        return { name: o.name.trim(), price: Number(o.price) || 0, ...(recipe.length ? { recipe } : {}) };
+      }) }))
       .filter(g => g.name && g.options.length);
 
     // Limpia la receta (ingredientes sin ítem o cantidad)

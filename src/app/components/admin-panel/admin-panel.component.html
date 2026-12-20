@@ -470,7 +470,7 @@
           <div class="border-t pt-4">
             <div class="flex items-center justify-between mb-2">
               <label class="block text-sm font-medium text-gray-700">
-                Modificadores <span class="text-gray-400 font-normal">(términos, extras, opciones)</span>
+                Modificadores <span class="text-gray-400 font-normal">(términos, extras, sabores o modelos con stock propio)</span>
               </label>
               <button type="button" (click)="addModGroup()"
                       class="flex items-center gap-1 text-xs font-bold text-brand-indigo bg-brand-indigo/10 px-2.5 py-1.5 rounded-lg">
@@ -507,17 +507,31 @@
                 </label>
               </div>
 
-              <div *ngFor="let opt of group.options; let oi = index" class="flex items-center gap-2 mb-1.5">
-                <input [(ngModel)]="opt.name" [name]="'opt-name-'+gi+'-'+oi" placeholder="Opción (ej. Término medio)"
-                       class="flex-1 px-3 py-1.5 border border-gray-300 rounded-lg text-sm">
-                <div class="flex items-center gap-1">
-                  <span class="text-gray-400 text-sm">+$</span>
-                  <input type="number" min="0" step="0.5" [(ngModel)]="opt.price" [name]="'opt-price-'+gi+'-'+oi"
-                         class="w-16 px-2 py-1.5 border border-gray-300 rounded-lg text-sm">
+              <div *ngFor="let opt of group.options; let oi = index" class="mb-2.5">
+                <div class="flex items-center gap-2">
+                  <input [(ngModel)]="opt.name" [name]="'opt-name-'+gi+'-'+oi" placeholder="Opción (ej. Coca-Cola)"
+                         class="flex-1 px-3 py-1.5 border border-gray-300 rounded-lg text-sm">
+                  <div class="flex items-center gap-1">
+                    <span class="text-gray-400 text-sm">+$</span>
+                    <input type="number" min="0" step="0.5" [(ngModel)]="opt.price" [name]="'opt-price-'+gi+'-'+oi"
+                           class="w-16 px-2 py-1.5 border border-gray-300 rounded-lg text-sm">
+                  </div>
+                  <button type="button" (click)="removeModOption(group, oi)" class="text-gray-400 p-1 hover:text-red-500">
+                    <lucide-icon [img]="X" class="h-4 w-4"></lucide-icon>
+                  </button>
                 </div>
-                <button type="button" (click)="removeModOption(group, oi)" class="text-gray-400 p-1 hover:text-red-500">
-                  <lucide-icon [img]="X" class="h-4 w-4"></lucide-icon>
-                </button>
+                <!-- Variante con stock propio: esta opción descuenta su insumo al venderse -->
+                <div *ngIf="opt.recipe?.[0] as stock" class="flex items-center gap-2 mt-1 pl-3">
+                  <span class="text-xs text-gray-400 shrink-0">Descuenta</span>
+                  <select [(ngModel)]="stock.itemId" [name]="'opt-item-'+gi+'-'+oi" (ngModelChange)="onRecipeItemChange(stock)"
+                          class="flex-1 min-w-0 px-2 py-1 border border-gray-300 rounded-lg text-xs">
+                    <option value="">Nada</option>
+                    <option *ngFor="let inv of inventoryItems" [value]="inv.id">{{ inv.name }} ({{ inv.unit }})</option>
+                  </select>
+                  <input *ngIf="stock.itemId" type="number" min="0" step="0.01" [(ngModel)]="stock.qty" [name]="'opt-qty-'+gi+'-'+oi"
+                         class="w-16 px-2 py-1 border border-gray-300 rounded-lg text-xs">
+                  <span *ngIf="stock.itemId" class="text-xs text-gray-400 w-8">{{ stock.unit }}</span>
+                </div>
               </div>
               <button type="button" (click)="addModOption(group)"
                       class="text-xs font-semibold text-brand-indigo mt-1">+ Agregar opción</button>

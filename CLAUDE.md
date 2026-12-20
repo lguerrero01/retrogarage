@@ -136,8 +136,8 @@ instalar nada.
 ### Base de datos
 
 Migraciones en `supabase/migrations/`, numeradas por fase del plan POS:
-`01a-e` (mesas, sesiones, modificadores, auditoría) · `02a-g` (recetario,
-costo/rendimiento, compras, merma, packaging, deshacer merma, sub-recetas) · `03a/b/d` (tasa, pagos, IVA) ·
+`01a-e` (mesas, sesiones, modificadores, auditoría) · `02a-h` (recetario,
+costo/rendimiento, compras, merma, packaging, deshacer merma, sub-recetas, variantes con stock) · `03a/b/d` (tasa, pagos, IVA) ·
 `04, 04a-e` (delivery) · `05a-f` (caja, fiado, reportes X/Z, cuentas, corregir/reabrir caja, editar/anular fiado) ·
 `07a` (roles vía `admin_list_users`/`admin_set_role` + trigger de auditoría) ·
 `07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes).
