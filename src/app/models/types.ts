@@ -315,7 +315,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   cash_base_change: 'Fondo de caja', cash_movement_edit: 'Movimiento editado',
   cash_movement_delete: 'Movimiento borrado', cash_reopen: 'Caja reabierta',
   merma_reversal: 'Merma deshecha', credit_reversal: 'Fiado anulado',
-  credit_customer_delete: 'Cliente de fiado eliminado'
+  credit_customer_delete: 'Cliente de fiado eliminado', stock_count: 'Conteo físico'
 };
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -387,6 +387,17 @@ export interface InventoryMovement {
   /** Si esta entrada deshace una merma, el id de esa merma. */
   reversalOf?: string | null;
 }
+/** Un insumo que cambió en un conteo físico (lo que devuelve apply_stock_count). */
+export interface StockCountChange {
+  item: string;
+  before: number;
+  after: number;
+  diff: number;
+}
+
+/** Orden alfabético en español (ñ, acentos) para listas de insumos. */
+export const byName = new Intl.Collator('es');
+
 // ── Estado de stock (tarjeta, lista, contadores y orden por urgencia) ──
 export type StockStatus = 'out' | 'low' | 'ok';
 

@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { supabase } from '../config/supabase.client';
-import { InventoryItem, InventoryMovement, InventoryMovementType, RecipeIngredient } from '../models/types';
+import { InventoryItem, InventoryMovement, InventoryMovementType, RecipeIngredient, StockCountChange } from '../models/types';
 import { SupabaseRealtimeService } from './supabase-realtime.service';
 import { AuthService } from './auth.service';
 
@@ -170,6 +170,13 @@ export class InventoryService {
     const { data, error } = await supabase.rpc('produce_batch', { p_item_id: itemId, p_quantity: quantity });
     if (error) throw error;
     return Number(data ?? 0);
+  }
+
+  /** Conteo físico: fija el stock de cada insumo contado, todo o nada. Devuelve los que cambiaron. */
+  async applyStockCount(counts: { itemId: string; counted: number }[], note = ''): Promise<StockCountChange[]> {
+    const { data, error } = await supabase.rpc('apply_stock_count', { p_counts: counts, p_note: note });
+    if (error) throw error;
+    return (data ?? []) as StockCountChange[];
   }
 
   async getMovements(itemId?: string, fromDate?: string): Promise<InventoryMovement[]> {

@@ -86,6 +86,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         'Cuando cocinas un lote toca "Producir lote": se descuentan los ingredientes, sube el stock de la preparación y su costo se calcula solo.',
         '"Entrada" (+) suma stock a mano y "Merma" (−) lo resta por pérdida (se quemó, se venció…). La venta descuenta sola, no hace falta cargarla.',
         'Historial, Editar y Eliminar están en el botón "⋯" de cada insumo. En la lista, ahí también están "Registrar compra" y "Producir lote".',
+        '"Conteo" (arriba): escribe lo que hay de cada insumo; lo vacío no se toca. "Revisar" muestra las diferencias y "Aplicar" deja el stock igual a lo contado, todo de una vez y con registro en Auditoría.',
         '"Historial" muestra cada movimiento con fecha y responsable.',
         'Si una merma se cargó por error, en "Historial" toca "Deshacer": el stock vuelve y queda en auditoría.',
       ],

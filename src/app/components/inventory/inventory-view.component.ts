@@ -2,8 +2,8 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { LucideAngularModule, Plus, Search, Boxes, AlertTriangle, History, PackageX, List, LayoutGrid } from 'lucide-angular';
-import { InventoryItem, InventoryMovementType, StockStatus, stockStatus } from '../../models/types';
+import { LucideAngularModule, Plus, Search, Boxes, AlertTriangle, History, PackageX, List, LayoutGrid, ClipboardCheck } from 'lucide-angular';
+import { InventoryItem, InventoryMovementType, StockCountChange, StockStatus, byName, stockStatus } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
 import { CurrencyService } from '../../services/currency.service';
 import { AuthService } from '../../services/auth.service';
@@ -15,12 +15,12 @@ import { InventoryMovementModalComponent } from './inventory-movement-modal.comp
 import { InventoryPurchaseModalComponent } from './inventory-purchase-modal.component';
 import { InventoryProduceModalComponent } from './inventory-produce-modal.component';
 import { InventoryHistoryComponent } from './inventory-history.component';
+import { InventoryCountModalComponent } from './inventory-count-modal.component';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
 
 type InventoryViewMode = 'list' | 'cards';
 const VIEW_KEY = 'inventory-view';
 const STATUS_RANK: Record<StockStatus, number> = { out: 0, low: 1, ok: 2 };
-const byName = new Intl.Collator('es');
 
 /** Vista elegida la última vez en este equipo; por defecto, lista. */
 function savedView(): InventoryViewMode {
@@ -34,7 +34,7 @@ function savedView(): InventoryViewMode {
     CommonModule, FormsModule, LucideAngularModule,
     InventoryItemCardComponent, InventoryItemFormComponent,
     InventoryMovementModalComponent, InventoryPurchaseModalComponent, InventoryProduceModalComponent,
-    InventoryHistoryComponent, SkeletonCardComponent
+    InventoryHistoryComponent, InventoryCountModalComponent, SkeletonCardComponent
   ],
   template: `
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -49,6 +49,11 @@ function savedView(): InventoryViewMode {
           <p class="text-sm text-gray-400 mt-0.5">Gestión de insumos y existencias</p>
         </div>
         <div class="flex gap-2">
+          <button (click)="showCount = true" [disabled]="!loaded"
+            class="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-4 py-2.5 rounded-xl press-effect transition-colors disabled:opacity-50">
+            <lucide-icon [img]="ClipboardCheck" class="h-4 w-4"></lucide-icon>
+            <span class="hidden sm:inline">Conteo</span>
+          </button>
           <button (click)="openHistory(null)"
             class="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-4 py-2.5 rounded-xl press-effect transition-colors">
             <lucide-icon [img]="History" class="h-4 w-4"></lucide-icon>
@@ -172,6 +177,12 @@ function savedView(): InventoryViewMode {
       (close)="produceItem = null">
     </app-inventory-produce-modal>
 
+    <app-inventory-count-modal *ngIf="showCount"
+      [items]="items"
+      (done)="onCountDone($event)"
+      (close)="showCount = false">
+    </app-inventory-count-modal>
+
     <app-inventory-history *ngIf="showHistory"
       [item]="historyItem"
       (close)="showHistory = false">
@@ -187,6 +198,7 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   PackageX = PackageX;
   List = List;
   LayoutGrid = LayoutGrid;
+  ClipboardCheck = ClipboardCheck;
 
   items: InventoryItem[] = [];
   loaded = false;
@@ -205,6 +217,7 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   purchaseItem: InventoryItem | null = null;
   produceItem: InventoryItem | null = null;
 
+  showCount = false;
   showHistory = false;
   historyItem: InventoryItem | null = null;
 
@@ -326,6 +339,13 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     } catch (e: any) {
       this.toast.error(e?.message ?? 'No se pudo producir');
     }
+  }
+
+  onCountDone(changes: StockCountChange[]): void {
+    this.showCount = false;
+    this.toast.success(changes.length
+      ? `Conteo aplicado · ${changes.length} insumo(s) ajustado(s)`
+      : 'Conteo sin diferencias · no hubo cambios');
   }
 
   openHistory(item: InventoryItem | null): void {
