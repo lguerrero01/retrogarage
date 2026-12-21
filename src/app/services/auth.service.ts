@@ -3,6 +3,17 @@ import { BehaviorSubject } from 'rxjs';
 import { supabase } from '../config/supabase.client';
 import { User, AuthState } from '../models/types';
 
+/** Último usuario que entró, para entrar sin internet. Se borra al cerrar sesión. */
+const PROFILE_KEY = 'rg-profile';
+
+function readSavedUser(): User | null {
+  try { return JSON.parse(localStorage.getItem(PROFILE_KEY) ?? 'null'); } catch { return null; }
+}
+
+function saveUser(u: User): void {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(u)); } catch { /* sin almacenamiento */ }
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -28,6 +39,11 @@ export class AuthService {
               .then(() => this.resolveInit());
           }, 0);
         } else {
+          // Sin internet y con el token vencido, Supabase no puede renovarlo y
+          // responde "sin sesión", aunque la sesión sigue guardada. Se entra con
+          // el último perfil; al volver la conexión Supabase renueva el token.
+          const saved = navigator.onLine ? null : readSavedUser();
+          if (saved) this.authStateSubject.next({ isAuthenticated: true, user: saved, idToken: null });
           this.resolveInit();
         }
       } else if (session) {
@@ -35,6 +51,7 @@ export class AuthService {
           this.loadProfile(session.user.id, session.user.email ?? '', session.access_token);
         }, 0);
       } else if (event === 'SIGNED_OUT') {
+        try { localStorage.removeItem(PROFILE_KEY); } catch { /* sin almacenamiento */ }
         this.authStateSubject.next({ isAuthenticated: false, user: null, idToken: null });
       }
     });
@@ -48,11 +65,16 @@ export class AuthService {
   }
 
   private async loadProfile(userId: string, email: string, idToken: string): Promise<void> {
-    const { data: profile } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .select('role, name')
       .eq('id', userId)
       .single();
+
+    // Sin internet se usa el último perfil guardado: si no, el personal
+    // quedaría como "cliente" y el guard lo dejaría afuera.
+    const saved = readSavedUser();
+    const profile = error ? (saved?.id === userId ? saved : null) : data;
 
     const user: User = {
       id: userId,
@@ -60,6 +82,7 @@ export class AuthService {
       name: profile?.name ?? email,
       role: (profile?.role ?? 'customer') as User['role']
     };
+    if (!error && data) saveUser(user);
     this.authStateSubject.next({ isAuthenticated: true, user, idToken });
   }
 

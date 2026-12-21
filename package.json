@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build && node scripts/precache-manifest.js",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "dev": "ng serve",
@@ -12,7 +12,7 @@
     "cap:sync": "npm run build:mobile && npx cap sync android",
     "cap:open": "npx cap open android",
     "cap:run": "npm run build:mobile && npx cap run android",
-    "build:pages": "ng build --base-href /retrogarage/ && node -e \"require('fs').copyFileSync('dist/angular-restaurant-app/index.html','dist/angular-restaurant-app/404.html')\"",
+    "build:pages": "ng build --base-href /retrogarage/ && node -e \"require('fs').copyFileSync('dist/angular-restaurant-app/index.html','dist/angular-restaurant-app/404.html')\" && node scripts/precache-manifest.js",
     "deploy:pages": "npm run build:pages && gh-pages -d dist/angular-restaurant-app --nojekyll"
   },
   "private": true,

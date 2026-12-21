@@ -5,7 +5,12 @@ import { environment } from '../../environments/environment';
 // If a stored access token is expired, Supabase _initialize() tries to refresh it
 // via HTTP on startup. If that call hangs, signInWithPassword waits forever for
 // initializePromise and the login button spins indefinitely.
+//
+// Sin internet NO se borra: el token vencido se renueva solo al volver la
+// conexión, y borrarlo sacaría al usuario de la app justo cuando no puede
+// volver a entrar.
 (function pruneExpiredSession() {
+  if (!navigator.onLine) return;
   try {
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith('sb-') && key.endsWith('-auth-token')) {

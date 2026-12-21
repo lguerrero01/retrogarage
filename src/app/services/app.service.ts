@@ -58,7 +58,8 @@ function dbProductToMenuItem(p: DbProduct): MenuItem {
 })
 export class AppService {
   private cartSubject = new BehaviorSubject<CartItem[]>(this.getStoredCart());
-  private ordersSubject = new BehaviorSubject<Order[]>(this.getStoredOrders());
+  // Los pedidos guardados en el equipo los trae SupabaseRealtimeService (IndexedDB).
+  private ordersSubject = new BehaviorSubject<Order[]>([]);
   private menuItemsSubject = new BehaviorSubject<MenuItem[]>(this.getStoredMenuItems());
   private archivedOrdersSubject = new BehaviorSubject<Order[]>([]);
   private loadingMenuSubject = new BehaviorSubject<boolean>(true);
@@ -84,6 +85,7 @@ export class AppService {
     private orderService: OrderSupabaseService,
     private pushService: PushSubscriptionService
   ) {
+    try { localStorage.removeItem('restaurant-orders'); } catch { /* copia vieja: los pedidos ya no se guardan aquí */ }
     this.initRealtimeListeners();
     this.loadArchivedOrders();
 
@@ -106,11 +108,6 @@ export class AppService {
       .catch(err => console.error('Error loading archived orders:', err));
   }
 
-  private persistOrders(orders: Order[]) {
-    this.ordersSubject.next(orders);
-    localStorage.setItem('restaurant-orders', JSON.stringify(orders));
-  }
-
   async deleteArchivedOrder(orderId: string): Promise<void> {
     await this.orderService.deleteArchivedOrder(orderId);
     this.archivedOrdersSubject.next(
@@ -119,8 +116,16 @@ export class AppService {
   }
 
   private initRealtimeListeners() {
-    this.realtimeService.listenToTable<DbOrder>('orders', (rows) => {
+    this.realtimeService.listenToTable<DbOrder>('orders', (rows, fromCache) => {
       const orders = rows.map(dbOrderToOrder);
+
+      // Lo guardado en el equipo se muestra, pero no cuenta como "ya visto":
+      // si no, al llegar el servidor sonaría por todo lo pendiente acumulado.
+      if (fromCache) {
+        this.ordersSubject.next(orders);
+        this.loadingOrdersSubject.next(false);
+        return;
+      }
 
       if (this.ordersInitialized) {
         const prevIds = new Set(this.ordersSubject.value.map(o => o.id));
@@ -143,7 +148,6 @@ export class AppService {
 
       this.ordersSubject.next(orders);
       this.loadingOrdersSubject.next(false);
-      localStorage.setItem('restaurant-orders', JSON.stringify(orders));
     });
 
     this.realtimeService.listenToTable<DbProduct>('products', (rows) => {
@@ -156,13 +160,6 @@ export class AppService {
 
   private getStoredCart(): CartItem[] {
     try { return JSON.parse(localStorage.getItem('restaurant-cart') ?? '[]'); } catch { return []; }
-  }
-
-  private getStoredOrders(): Order[] {
-    try {
-      const orders = JSON.parse(localStorage.getItem('restaurant-orders') ?? '[]');
-      return orders.map((o: any) => ({ ...o, timestamp: new Date(o.timestamp) }));
-    } catch { return []; }
   }
 
   private getStoredMenuItems(): MenuItem[] {
@@ -250,7 +247,7 @@ export class AppService {
           .catch(console.error);
 
         // Quita el pedido de la lista activa optimísticamente
-        this.persistOrders(this.ordersSubject.value.filter(o => o.id !== orderId));
+        this.ordersSubject.next(this.ordersSubject.value.filter(o => o.id !== orderId));
         return;
       }
     }
@@ -259,7 +256,7 @@ export class AppService {
       .catch(err => console.error('Error updating status:', err));
 
     const updated = this.ordersSubject.value.map(o => o.id === orderId ? { ...o, status } : o);
-    this.persistOrders(updated);
+    this.ordersSubject.next(updated);
   }
 
   cancelOrder(orderId: string): Promise<void> {
@@ -269,7 +266,7 @@ export class AppService {
     const cancelledOrder = { ...order, status: 'cancelled' as const };
     // Actualización optimista: refleja el cambio antes del round-trip
     this.archivedOrdersSubject.next([cancelledOrder, ...this.archivedOrdersSubject.value]);
-    this.persistOrders(this.ordersSubject.value.filter(o => o.id !== orderId));
+    this.ordersSubject.next(this.ordersSubject.value.filter(o => o.id !== orderId));
 
     return this.orderService.updateStatus(orderId, 'cancelled')
       .then(() => this.orderService.archiveOrder(cancelledOrder))

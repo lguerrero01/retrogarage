@@ -120,6 +120,22 @@ function normalizeConfig(data: any): RestaurantConfig {
   };
 }
 
+/** Última configuración cargada, para usarla sin internet. */
+const CONFIG_KEY = 'rg-config';
+
+function readSavedConfig(): RestaurantConfig | null {
+  try {
+    const raw = localStorage.getItem(CONFIG_KEY);
+    return raw ? { ...DEFAULT_CONFIG, ...JSON.parse(raw) } : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveConfig(config: RestaurantConfig): void {
+  try { localStorage.setItem(CONFIG_KEY, JSON.stringify(config)); } catch { /* sin almacenamiento */ }
+}
+
 @Injectable({ providedIn: 'root' })
 export class RestaurantConfigService {
   private configSubject = new BehaviorSubject<RestaurantConfig>(DEFAULT_CONFIG);
@@ -140,8 +156,16 @@ export class RestaurantConfigService {
       .select('*')
       .eq('id', 'main')
       .maybeSingle();
-    if (error) throw error;
+    if (error) {
+      // Sin internet: la última configuración guardada (tasa, nombre del local…).
+      const saved = readSavedConfig();
+      if (!saved) throw error;
+      this.configSubject.next(saved);
+      this.recomputeOpenState();
+      return saved;
+    }
     const config = data ? normalizeConfig(data) : DEFAULT_CONFIG;
+    saveConfig(config);
     this.configSubject.next(config);
     this.recomputeOpenState();
     return config;
@@ -156,6 +180,7 @@ export class RestaurantConfigService {
       .single();
     if (error) throw error;
     const updated = normalizeConfig(data);
+    saveConfig(updated);
     this.configSubject.next(updated);
     this.recomputeOpenState();
     return updated;

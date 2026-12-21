@@ -99,6 +99,23 @@ Servicios en `src/app/services/` (26): `app.service` (carrito, pedidos, menú),
 `confirm-dialog`, `push-subscription`, `billing`, `kitchen-comanda`, `print`,
 `receipt` + renderers.
 
+### Sin internet (fase A: abrir y ver)
+
+- `src/sw.js` guarda la app (lista en `precache-manifest.json`, que genera
+  `scripts/precache-manifest.js` en `build` y `build:pages`; `build:mobile` no
+  lo necesita porque la tablet ya trae la app), las fuentes y las fotos públicas
+  de Supabase. Las pantallas van red primero con `index.html` guardado de respaldo.
+- `SupabaseRealtimeService` guarda cada tabla en IndexedDB (`offline/offline-store.ts`)
+  y la muestra mientras llega el servidor; al volver la red (`NetworkService`)
+  recarga todo. Se borra al cerrar sesión.
+- Perfil (`rg-profile`) y configuración (`rg-config`) en localStorage para
+  entrar y ver la tasa sin internet. `supabase.client.ts` no purga la sesión
+  vencida si no hay red.
+- Pendiente (fases B–D): cola de envíos para guardar sin conexión. Antes de
+  la cola: (1) una capa común `cachedQuery` para las lecturas que no son
+  realtime (caja, fiado, historial, reportes), y (2) que `NetworkService` no
+  dependa solo de `navigator.onLine`, que sigue en `true` con wifi sin internet.
+
 ### Impresión de recibos
 
 **Todo lo que se imprime pasa por un único camino.** No armes HTML a mano ni
