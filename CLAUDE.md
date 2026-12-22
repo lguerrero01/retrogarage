@@ -128,10 +128,15 @@ Servicios en `src/app/services/` (32): `app.service` (carrito, pedidos, menú),
   `SupabaseRealtimeService` pinta lo pendiente encima de los datos del servidor.
   Al enviar tarde: si la mesa ya tenía cuenta, el pedido pasa a esa; si la cuenta
   se cerró, se rechaza y el aviso fijo lo muestra (reintentar o descartar).
-- Lo que no pasa por la cola (cobrar, fiar, anular, mover, unir, completar) se
-  frena con `outbox.blocked(id)`: exige conexión y nada pendiente en esa cuenta.
-- Pendiente (fases C–D): dinero sin internet. Dos equipos sin red podrían cobrar
-  la misma mesa; hay que decidir la regla antes de programarlo.
+- **Cobrar una mesa** es la RPC `settle_session` (08a), todo o nada: guarda el
+  cobro, archiva los pedidos y cierra la cuenta. El id lo pone la app (reintentar
+  no cobra dos veces); rechaza si otro equipo ya cobró y deja la cuenta abierta si
+  entraron pedidos que no se vieron. Sin internet **solo** cobra el equipo de caja
+  (`restaurant_config.cash_device`, se elige en `/caja` como admin). La caja no se
+  cierra con envíos pendientes.
+- Lo que no pasa por la cola (fiar, cerrar sin cobrar, anular, mover, unir,
+  completar) se frena con `outbox.blocked(id)`: exige conexión y nada pendiente
+  en esa cuenta.
 
 ### Impresión de recibos
 
@@ -174,7 +179,7 @@ Migraciones en `supabase/migrations/`, numeradas por fase del plan POS:
 costo/rendimiento, compras, merma, packaging, deshacer merma, sub-recetas, variantes con stock, conteo físico) · `03a/b/d` (tasa, pagos, IVA) ·
 `04, 04a-e` (delivery) · `05a-f` (caja, fiado, reportes X/Z, cuentas, corregir/reabrir caja, editar/anular fiado) ·
 `07a` (roles vía `admin_list_users`/`admin_set_role` + trigger de auditoría) ·
-`07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes).
+`07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes) · `08a` (cobrar mesa en un paso, equipo de caja).
 
 Tablas: `profiles`, `products`, `orders`, `orders_history`, `restaurant_tables`,
 `table_sessions`, `payments`, `customer_addresses`, `audit_log`,
@@ -189,7 +194,7 @@ RPCs (`security definer`): `submit_customer_order`, `submit_payment_proof`,
 `update_cash_register_base`, `reopen_cash_register`,
 `charge_to_account`, `register_credit_payment`, `reverse_credit_transaction`,
 `delete_credit_customer`, `account_move`,
-`account_transfer`, `user_role`, `get_my_role`, `is_store_open`.
+`account_transfer`, `settle_session`, `user_role`, `get_my_role`, `is_store_open`.
 
 ⚠️ **El esquema está versionado solo a medias.** `supabase/schema.sql` quedó
 congelado en mayo y las migraciones posteriores solo hacen `ALTER TABLE`:

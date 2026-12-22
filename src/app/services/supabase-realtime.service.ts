@@ -6,7 +6,7 @@ import { debounceTime, filter, pairwise, skip } from 'rxjs/operators';
 import { renewSession, supabase } from '../config/supabase.client';
 import { offlineStore } from '../offline/offline-store';
 import { NetworkService } from './network.service';
-import { OutboxOp, OutboxService, applyWrite } from './outbox.service';
+import { OutboxOp, OutboxService, applyWrite, effectsOf } from './outbox.service';
 
 const SAVE_DELAY_MS = 800;
 const RELOAD_DELAY_MS = 3000;
@@ -49,7 +49,7 @@ export class SupabaseRealtimeService implements OnDestroy {
       const rows = this.cache.get(write.table) as { id: string }[] | undefined;
       if (rows) this.store(write.table, applyWrite(rows, write, at));
     });
-    const tablesOf = (ops: OutboxOp[]) => ops.flatMap(o => o.writes.map(w => w.table));
+    const tablesOf = (ops: OutboxOp[]) => ops.flatMap(effectsOf).map(w => w.table);
     outbox.ops$.pipe(pairwise()).subscribe(([before, after]) =>
       new Set([...tablesOf(before), ...tablesOf(after)]).forEach(table => this.emit(table)));
     // Lo guardado depende del usuario: al cerrar sesión se borra.

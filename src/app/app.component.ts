@@ -8,8 +8,11 @@ import { SideNavComponent } from './components/side-nav/side-nav.component';
 import { ToastComponent } from './components/toast/toast.component';
 import { ConfirmModalComponent } from './components/confirm-modal/confirm-modal.component';
 import { OfflineBannerComponent } from './components/offline-banner/offline-banner.component';
+import { filter } from 'rxjs/operators';
 import { AppService } from './services/app.service';
 import { AuthService } from './services/auth.service';
+import { NetworkService } from './services/network.service';
+import { RestaurantConfigService } from './services/restaurant-config.service';
 import { PushSubscriptionService } from './services/push-subscription.service';
 
 @Component({
@@ -25,10 +28,15 @@ export class AppComponent implements OnInit {
   constructor(
     private appService: AppService,
     private authService: AuthService,
-    private pushService: PushSubscriptionService
+    private pushService: PushSubscriptionService,
+    private network: NetworkService,
+    private config: RestaurantConfigService
   ) {}
 
   ngOnInit() {
+    // Al abrir y cada vez que vuelve la red: tasa y equipo de caja quedan guardados para trabajar sin internet.
+    this.network.online$.pipe(filter(Boolean)).subscribe(() => this.config.load().catch(() => {}));
+
     this.authService.showLoginModal$.subscribe(showModal => {
       this.showLoginModal = showModal;
     });

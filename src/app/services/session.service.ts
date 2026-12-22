@@ -1,12 +1,12 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { supabase } from '../config/supabase.client';
-import { TableSession, TableSessionStatus, ActiveSessionContext, RestaurantTable, Order } from '../models/types';
+import { TableSession, TableSessionStatus, ActiveSessionContext, RestaurantTable, Order, Payment } from '../models/types';
 import { SupabaseRealtimeService } from './supabase-realtime.service';
 import { AuthService } from './auth.service';
 import { TableService } from './table.service';
 import { AppService } from './app.service';
-import { OutboxService, OutboxWrite } from './outbox.service';
+import { OutboxService, OutboxWrite, RowWrite } from './outbox.service';
 
 interface DbSession {
   id: string;
@@ -214,6 +214,33 @@ export class SessionService {
       writes.push({ table: 'restaurant_tables', type: 'update', row: { id: session.tableId, status: 'bill' }, fromStatus: ['free', 'occupied'] });
     }
     await this.outbox.submit('Pedir la cuenta', writes);
+  }
+
+  /**
+   * Cobra la cuenta: guarda el cobro, archiva sus pedidos, la cierra y deja la
+   * mesa "por limpiar", todo o nada en el servidor (RPC settle_session).
+   * canWait: este equipo puede dejar el cobro en espera si no hay internet.
+   */
+  async settle(session: TableSession, orders: Order[], payment: Omit<Payment, 'sessionId' | 'waiterName'>, canWait: boolean) {
+    const { tableLabel, subtotal, discount, discountReason, tip, total, exchangeRate, methods } = payment;
+    const effects: RowWrite[] = [
+      ...orders.map((o): RowWrite => ({ table: 'orders', type: 'delete', row: { id: o.id, session_id: session.id } })),
+      { table: 'table_sessions', type: 'update', row: { id: session.id, status: 'closed' } }
+    ];
+    if (session.tableId) effects.push({ table: 'restaurant_tables', type: 'update', row: { id: session.tableId, status: 'dirty' } });
+
+    const result = await this.outbox.submit(`Cobro · ${tableLabel} · $${total.toFixed(2)}`, [{
+      type: 'settle',
+      args: {
+        p_id: crypto.randomUUID(),
+        p_session_id: session.id,
+        p_order_ids: orders.map(o => o.id),
+        p_payment: { table_label: tableLabel, subtotal, discount, discount_reason: discountReason, tip, exchange_rate: exchangeRate, methods }
+      },
+      effects
+    }], canWait);
+    if (this.activeSubject.value?.sessionId === session.id) this.clearActive();
+    return result;
   }
 
   /**

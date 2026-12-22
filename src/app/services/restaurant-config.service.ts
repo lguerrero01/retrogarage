@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
+import { distinctUntilChanged } from 'rxjs/operators';
 import { supabase } from '../config/supabase.client';
+import { deviceId } from '../offline/device-id';
 import { orOffline } from '../offline/network-state';
 
 export interface StatItem {
@@ -62,6 +64,7 @@ export interface RestaurantConfig {
   exchange_rate: number;   // Bs por 1 USD (Tasa Euro); 0 = sin configurar
   iva_rate: number;        // % de IVA para la factura (VE = 16)
   packaging: { itemId: string; itemName: string; qty: number }[];  // empaque delivery
+  cash_device: string;     // equipo de caja: el único que cobra sin internet (Fase 8a)
   updated_at: string;
 }
 
@@ -98,6 +101,7 @@ const DEFAULT_CONFIG: RestaurantConfig = {
   exchange_rate: 0,
   iva_rate: 16,
   packaging: [],
+  cash_device: '',
   updated_at: ''
 };
 
@@ -140,7 +144,8 @@ function saveConfig(config: RestaurantConfig): void {
 @Injectable({ providedIn: 'root' })
 export class RestaurantConfigService {
   private configSubject = new BehaviorSubject<RestaurantConfig>(DEFAULT_CONFIG);
-  config$ = this.configSubject.asObservable();
+  /** Avisa solo si algo cambió: recargar no debe pisar un formulario a medio editar. */
+  config$ = this.configSubject.pipe(distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)));
 
   private openStateSubject = new BehaviorSubject<OpenState>({ open: true, label: '' });
   openState$ = this.openStateSubject.asObservable();
@@ -151,7 +156,25 @@ export class RestaurantConfigService {
     setInterval(() => this.recomputeOpenState(), 60_000);
   }
 
-  async load(): Promise<RestaurantConfig> {
+  /** Este es el equipo de caja, el único que puede cobrar sin internet. */
+  isCashDevice(): boolean {
+    const chosen = this.configSubject.value.cash_device;
+    return !!chosen && chosen === deviceId();
+  }
+
+  /** Elige este equipo como el de caja (el anterior deja de serlo) o lo quita. Solo admin (RLS). */
+  async setCashDevice(on: boolean): Promise<void> {
+    await this.save({ cash_device: on ? deviceId() : '' });
+  }
+
+  private loading: Promise<RestaurantConfig> | null = null;
+
+  /** Pide la configuración; si ya se está pidiendo, se une a ese pedido. */
+  load(): Promise<RestaurantConfig> {
+    return this.loading ??= this.fetchConfig().finally(() => (this.loading = null));
+  }
+
+  private async fetchConfig(): Promise<RestaurantConfig> {
     const { data, error } = await orOffline(supabase
       .from('restaurant_config')
       .select('*')

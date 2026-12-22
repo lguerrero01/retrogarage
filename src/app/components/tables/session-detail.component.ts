@@ -10,6 +10,7 @@ import { AppService } from '../../services/app.service';
 import { CurrencyService } from '../../services/currency.service';
 import { PaymentService } from '../../services/payment.service';
 import { CreditService } from '../../services/credit.service';
+import { RestaurantConfigService } from '../../services/restaurant-config.service';
 import { OutboxService } from '../../services/outbox.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
@@ -407,7 +408,8 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     private credit: CreditService,
     private receipts: ReceiptService,
     private templates: ReceiptTemplatesService,
-    private outbox: OutboxService
+    private outbox: OutboxService,
+    private config: RestaurantConfigService
   ) {}
 
   // Fiado (a la cuenta)
@@ -491,7 +493,18 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     { key: 'card', label: 'Tarjeta $', cur: 'usd' }
   ];
 
+  /** Sin internet solo cobra el equipo de caja: dos equipos sin red podrían cobrar la misma mesa. */
+  private canCharge(): boolean {
+    if (this.config.isCashDevice()) {
+      if (!this.outbox.hasRejected(this.sessionId)) return true;
+      this.toast.warning('Hay un pedido de esta mesa que no se pudo guardar. Resuélvelo en el aviso de arriba antes de cobrar');
+      return false;
+    }
+    return !this.outbox.blocked(this.sessionId, 'Sin internet solo se puede cobrar en el equipo de caja');
+  }
+
   openCobro() {
+    if (!this.canCharge()) return;
     this.tipMode = 0;
     this.tipCustom = 0;
     this.discountMode = '%';
@@ -571,8 +584,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   async settle(sess: TableSession) {
-    if (this.outbox.blocked(this.sessionId)) return;
-    if (this.discountReasonMissing()) return;
+    if (!this.canCharge() || this.discountReasonMissing()) return;
     if (!this.canSettle) { this.toast.warning('El monto pagado no cubre el total'); return; }
     this.working = true;
     try {
@@ -583,20 +595,16 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
           const usd = this.methodUsd(m.key);
           return { method: m.key, amountUsd: +usd.toFixed(2), amountBs: +(m.cur === 'bs' ? raw : usd * this.currency.rate).toFixed(2) };
         });
-      await this.payments.record({
-        sessionId: sess.id,
-        tableLabel: this.tableLabel,
-        waiterName: '',
-        ...this.amounts(),
-        exchangeRate: this.currency.rate,
-        methods
-      });
-      await this.sessionService.closeSession(sess);
+      const result = await this.sessionService.settle(sess, this.rounds, {
+        tableLabel: this.tableLabel, ...this.amounts(), exchangeRate: this.currency.rate, methods
+      }, this.config.isCashDevice());
       this.showCobro = false;
-      this.toast.success('Cobro registrado · mesa cerrada');
+      if (result === 'sent') this.toast.success('Cobro registrado');
+      else if (result === 'queued') this.toast.warning('Cobro guardado en este equipo. Se enviará al volver la conexión: no lo cobres en otro.', 8000);
+      else this.toast.warning('Se cortó la conexión y no se sabe si el cobro se guardó. Se confirmará al volver: no lo cobres de nuevo.', 8000);
       this.router.navigate(['/mesas']);
-    } catch {
-      this.toast.error('No se pudo registrar el cobro');
+    } catch (e: any) {
+      this.toast.error(e?.message ?? 'No se pudo registrar el cobro');
     } finally {
       this.working = false;
     }
@@ -605,7 +613,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.sessionService.start();
     this.tableService.start();
-    this.currency.ensureLoaded();
+    this.config.load().catch(() => {});   // tasa y equipo de caja al día antes de cobrar
     this.sessionId = this.route.snapshot.paramMap.get('id') ?? '';
 
     // Otro equipo ya había abierto esta mesa: se sigue en esa cuenta.

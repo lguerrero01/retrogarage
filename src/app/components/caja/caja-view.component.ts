@@ -5,6 +5,8 @@ import { LucideAngularModule, Wallet, Plus, Minus, Lock, Unlock, X, TrendingUp, 
 import { CashRegisterService, CashAmount } from '../../services/cash-register.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { CurrencyService } from '../../services/currency.service';
+import { OutboxService } from '../../services/outbox.service';
+import { RestaurantConfigService } from '../../services/restaurant-config.service';
 import { ToastService } from '../../services/toast.service';
 import { AuthService } from '../../services/auth.service';
 import { CashRegister, CashMovement, CashReport, CashCurrency, PAYMENT_METHOD_LABELS, PaymentMethod } from '../../models/types';
@@ -18,6 +20,11 @@ import { CashRegister, CashMovement, CashReport, CashCurrency, PAYMENT_METHOD_LA
       <div class="flex items-center gap-2 mb-4">
         <lucide-icon [img]="Wallet" class="h-6 w-6 text-brand-indigo"></lucide-icon>
         <h1 class="text-xl font-black text-gray-900">Caja</h1>
+        <span *ngIf="config.isCashDevice()" class="chip chip-sm chip-on">Equipo de caja</span>
+        <button *ngIf="isAdmin" (click)="toggleCashDevice()" [disabled]="working"
+          class="ml-auto text-xs font-bold text-brand-indigo underline disabled:opacity-50">
+          {{ config.isCashDevice() ? 'Dejar de usar como caja' : 'Usar este equipo como caja' }}
+        </button>
       </div>
 
       <div class="lg:grid lg:grid-cols-5 lg:gap-6 lg:items-start">
@@ -122,7 +129,7 @@ import { CashRegister, CashMovement, CashReport, CashCurrency, PAYMENT_METHOD_LA
           <lucide-icon [img]="FileText" class="h-5 w-5"></lucide-icon>Ver corte X (lectura)
         </button>
 
-        <button (click)="showClose = true"
+        <button (click)="openClose()"
           class="w-full mt-2 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 text-white font-bold press-effect">
           <lucide-icon [img]="Lock" class="h-5 w-5"></lucide-icon>Cerrar caja (cuadre ciego)
         </button>
@@ -317,7 +324,9 @@ export class CajaViewComponent implements OnInit {
     public currency: CurrencyService,
     private toast: ToastService,
     private auth: AuthService,
-    private confirmDialog: ConfirmDialogService
+    private confirmDialog: ConfirmDialogService,
+    private outbox: OutboxService,
+    public config: RestaurantConfigService
   ) {}
 
   ngOnInit(): void {
@@ -352,6 +361,39 @@ export class CajaViewComponent implements OnInit {
 
   setCurrency(target: 'base' | 'mov', c: CashCurrency): void {
     if (target === 'base') this.baseCurrency = c; else this.movCurrency = c;
+  }
+
+  /** Solo un equipo puede cobrar sin internet; elegir este quita al anterior. */
+  async toggleCashDevice(): Promise<void> {
+    if (this.outbox.blocked()) return;
+    const on = !this.config.isCashDevice();
+    const ok = await this.confirmDialog.confirm({
+      title: on ? 'Usar este equipo como caja' : 'Dejar de usar como caja',
+      message: on
+        ? 'Será el único que pueda cobrar mesas sin internet. Si había otro, abre la app en él con internet para que deje de poder, y revisa que no tenga cobros sin enviar.'
+        : 'Ningún equipo podrá cobrar mesas sin internet.',
+      confirmText: 'Confirmar'
+    });
+    if (!ok) return;
+    this.working = true;
+    try {
+      await this.config.setCashDevice(on);
+      this.toast.success(on ? 'Este es ahora el equipo de caja' : 'Este equipo ya no es la caja');
+    } catch (e: any) {
+      this.toast.error(e?.message ?? 'No se pudo cambiar el equipo de caja');
+    } finally {
+      this.working = false;
+    }
+  }
+
+  /** El cuadre se calcula en el servidor: antes tienen que haber llegado todos los cobros. */
+  openClose(): void {
+    if (this.outbox.blocked()) return;
+    if (this.outbox.hasUnsent) {
+      this.toast.warning('Hay cambios sin enviar o rechazados en este equipo (pueden ser de otro usuario). Resuélvelos antes de cerrar la caja');
+      return;
+    }
+    this.showClose = true;
   }
 
   absDiff(r: CashRegister): number { return Math.abs(r.differential); }

@@ -11,16 +11,28 @@ import { ToastService } from './toast.service';
 type OutboxTable = 'orders' | 'table_sessions' | 'restaurant_tables';
 type Row = Record<string, unknown> & { id: string };
 
-/** Un guardado: insertar una fila (con el id puesto por la app) o cambiar campos de una. */
-export interface OutboxWrite {
+/** Un cambio en una fila: insertar (con el id puesto por la app), cambiar campos o quitarla de pantalla. */
+export interface RowWrite {
   table: OutboxTable;
-  type: 'insert' | 'update';
+  type: 'insert' | 'update' | 'delete';
   row: Row;
   /** insert: columna con la hora; si se envía tarde lleva la hora real, no la del envío. */
   timeColumn?: string;
   /** update: solo si la fila sigue en uno de estos estados (otro equipo pudo avanzarla). */
   fromStatus?: string[];
 }
+
+/** Cobro de una mesa: una función del servidor que hace todo o nada. Reintentar no cobra dos veces. */
+export interface SettleWrite {
+  type: 'settle';
+  args: { p_id: string; p_session_id: string; p_order_ids: string[]; p_payment: Record<string, unknown> };
+  /** Lo que cambia en pantalla mientras se envía. */
+  effects: RowWrite[];
+}
+
+/** Lo que se envía. Borrar filas nunca se envía suelto: solo es el efecto de un cobro. */
+export type OutboxWrite = (RowWrite & { type: 'insert' | 'update' }) | SettleWrite;
+
 
 /** Lo que hizo la persona: uno o varios guardados que van juntos y en orden. */
 export interface OutboxOp {
@@ -53,8 +65,8 @@ const RETRY_MS = 15_000;
 export class OutboxService {
   /** Acciones pendientes y rechazadas del usuario actual. */
   readonly ops$ = new BehaviorSubject<OutboxOp[]>([]);
-  /** Un guardado llegó al servidor. */
-  readonly applied$ = new Subject<{ write: OutboxWrite; at: number }>();
+  /** Un cambio llegó al servidor. */
+  readonly applied$ = new Subject<{ write: RowWrite; at: number }>();
   /** Se envió lo que estaba en espera. */
   readonly drained$ = new Subject<void>();
   /** La mesa ya tenía cuenta en el servidor: lo pendiente pasó a esa cuenta. */
@@ -87,8 +99,10 @@ export class OutboxService {
   /**
    * Guarda una acción. 'sent' = ya en el servidor; 'queued' = se enviará al
    * volver la conexión. Lanza si el servidor la rechaza.
+   * Con canWait = false no queda esperando: sin conexión lanza. Solo si ya había
+   * salido y no llegó la respuesta ('unconfirmed') se conserva para confirmarla.
    */
-  async submit(label: string, writes: OutboxWrite[]): Promise<'sent' | 'queued'> {
+  async submit(label: string, writes: OutboxWrite[], canWait = true): Promise<'sent' | 'queued' | 'unconfirmed'> {
     const userId = this.userId;
     if (!userId) throw new Error('Inicia sesión para guardar');
     const opId: string = crypto.randomUUID();
@@ -107,21 +121,35 @@ export class OutboxService {
       this.remove(opId);
       throw new Error(left.error);
     }
+    if (!canWait && !left.attempted) {
+      this.remove(opId);
+      throw new Error('Se cortó la conexión y no se guardó');
+    }
     this.patch(opId, { late: true });
-    return 'queued';
+    return canWait ? 'queued' : 'unconfirmed';
   }
 
   /** Hay algo sin enviar que toca esta fila (o que cuelga de ella, como los pedidos de una cuenta). */
   isPending(id: string): boolean {
-    return this.ops$.value.some(o => o.writes.some(w => w.row.id === id || w.row['session_id'] === id));
+    return this.ops$.value.some(o => touches(o, id));
+  }
+
+  /** Algo sobre esta fila fue rechazado y espera que alguien lo resuelva en el aviso. */
+  hasRejected(id: string): boolean {
+    return this.ops$.value.some(o => o.error && touches(o, id));
+  }
+
+  /** Queda algo sin enviar en este equipo, de cualquier usuario. */
+  get hasUnsent(): boolean {
+    return this.all.length > 0;
   }
 
   /**
-   * Freno para lo que no pasa por la cola (cobrar, anular, mover…): exige
+   * Freno para lo que no pasa por la cola (fiar, anular, mover…): exige
    * conexión y nada sin enviar sobre esta fila. Si no se puede, avisa.
    */
-  blocked(id?: string): boolean {
-    const reason = !online$.value ? 'Sin internet: esto se puede hacer cuando vuelva la conexión'
+  blocked(id?: string, offlineMessage = 'Sin internet: esto se puede hacer cuando vuelva la conexión'): boolean {
+    const reason = !online$.value ? offlineMessage
       : id && this.isPending(id) ? 'Hay cambios sin enviar aquí. Espera a que se envíen e intenta de nuevo'
       : null;
     if (reason) this.toast.warning(reason);
@@ -141,7 +169,7 @@ export class OutboxService {
   overlay<T extends { id: string }>(table: string, rows: T[]): T[] {
     return this.ops$.value
       .filter(o => !o.error)
-      .flatMap(o => o.writes.filter(w => w.table === table).map(write => ({ write, at: o.at })))
+      .flatMap(o => effectsOf(o).filter(w => w.table === table).map(write => ({ write, at: o.at })))
       .reduce((acc, { write, at }) => applyWrite(acc, write, at), rows);
   }
 
@@ -161,11 +189,12 @@ export class OutboxService {
         if (sessionPending()) return this.retryLater();
         const { opId, at, late } = op;
         const [write, ...rest] = op.writes;
+        if (!op.attempted) this.save(all => all.map(o => o.opId === opId ? { ...o, attempted: true } : o));
         try {
-          await orOffline(this.send(op, write));
+          const effects = await orOffline(this.send(op, write));
           this.mutate(
             all => all.flatMap(o => o.opId !== opId ? [o] : rest.length ? [{ ...o, writes: rest, attempted: false }] : []),
-            () => this.applied$.next({ write, at })
+            () => effects.forEach(effect => this.applied$.next({ write: effect, at }))
           );
           sentLate ||= !!late;
         } catch (e: any) {
@@ -183,7 +212,19 @@ export class OutboxService {
     this.retryTimer = setTimeout(() => this.flush(), RETRY_MS);
   }
 
-  private async send(op: OutboxOp, write: OutboxWrite): Promise<void> {
+  /** Envía y devuelve los cambios de filas que produjo. */
+  private async send(op: OutboxOp, write: OutboxWrite): Promise<RowWrite[]> {
+    if (write.type === 'settle') {
+      const p_at = op.late ? new Date(op.at).toISOString() : null;
+      const { closed } = await ok(supabase.rpc('settle_session', { ...write.args, p_at })) as { closed: boolean };
+      // Si entraron pedidos que no se vieron, la cuenta y la mesa siguen abiertas.
+      return closed ? write.effects : write.effects.filter(e => e.table === 'orders');
+    }
+    await this.sendRow(op, write);
+    return [write];
+  }
+
+  private async sendRow(op: OutboxOp, write: RowWrite): Promise<void> {
     if (write.type === 'update') {
       const { id, ...changes } = write.row;
       let q = supabase.from(write.table).update(changes).eq('id', id);
@@ -192,15 +233,13 @@ export class OutboxService {
       return;
     }
 
-    const attempted = op.attempted;
-    if (!attempted) this.save(all => all.map(o => o.opId === op.opId ? { ...o, attempted: true } : o));
     if (op.late && write.table === 'table_sessions' && await this.joinExistingSession(write)) return;
-    if (op.late && write.table === 'orders' && await this.orderAlreadyClosed(write, attempted)) return;
+    if (op.late && write.table === 'orders' && await this.orderAlreadyClosed(write, op.attempted)) return;
     await ok(supabase.from(write.table).insert(op.late ? withTime(write, op.at) : write.row), '23505');   // repetido: ya se había guardado
   }
 
   /** Otro equipo abrió la misma mesa mientras tanto: los pedidos van a esa cuenta. */
-  private async joinExistingSession(write: OutboxWrite): Promise<boolean> {
+  private async joinExistingSession(write: RowWrite): Promise<boolean> {
     const live = await ok(supabase.from('table_sessions').select('id')
       .eq('table_id', write.row['table_id'] as string).neq('status', 'closed').order('opened_at')) as { id: string }[];
     const from = write.row.id;
@@ -215,7 +254,7 @@ export class OutboxService {
   }
 
   /** Mira si el pedido ya había llegado y se cobró; si la cuenta se cerró sin él, lo rechaza. */
-  private async orderAlreadyClosed(write: OutboxWrite, attempted?: boolean): Promise<boolean> {
+  private async orderAlreadyClosed(write: RowWrite, attempted?: boolean): Promise<boolean> {
     if (attempted) {
       const done = await ok(supabase.from('orders_history').select('id').eq('id', write.row.id)) as unknown[];
       if (done.length) return true;
@@ -265,17 +304,24 @@ export class OutboxService {
   }
 }
 
+/** Los cambios de filas que produce una acción. */
+export const effectsOf = (op: OutboxOp): RowWrite[] => op.writes.flatMap(w => w.type === 'settle' ? w.effects : [w]);
+
+/** La acción toca esta fila, o una que cuelga de ella (los pedidos de una cuenta). */
+const touches = (op: OutboxOp, id: string) => effectsOf(op).some(w => w.row.id === id || w.row['session_id'] === id);
+
 /** La fila con la hora en que se hizo, no la del envío. */
-function withTime(write: OutboxWrite, at: number): Row {
+function withTime(write: RowWrite, at: number): Row {
   return write.timeColumn ? { ...write.row, [write.timeColumn]: new Date(at).toISOString() } : write.row;
 }
 
 /** Aplica un guardado sobre las filas, igual que lo haría el servidor. */
-export function applyWrite<T extends { id: string }>(rows: T[], write: OutboxWrite, at: number): T[] {
+export function applyWrite<T extends { id: string }>(rows: T[], write: RowWrite, at: number): T[] {
   const { row, type, fromStatus } = write;
   if (type === 'insert') {
     return rows.some(r => r.id === row.id) ? rows : [...rows, withTime(write, at) as unknown as T];
   }
+  if (type === 'delete') return rows.filter(r => r.id !== row.id);
   return rows.map(r => {
     const status = (r as { status?: string }).status ?? '';
     return r.id === row.id && (!fromStatus || fromStatus.includes(status)) ? { ...r, ...row } : r;
