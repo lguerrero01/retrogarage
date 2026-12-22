@@ -1,6 +1,6 @@
 import { offlineStore } from './offline-store';
 import { checkOnline, online$, orOffline } from './network-state';
-import { readSavedUser } from './saved-user';
+import { readSavedUser, sessionPending } from './saved-user';
 
 interface SavedQuery<T> { value: T; savedAt: number; }
 
@@ -29,7 +29,7 @@ export async function cachedQuery<T>(key: string, query: () => Promise<T>): Prom
       return value;
     } catch (e: any) {
       // Con código es una respuesta del servidor; sin código puede ser la red.
-      if (e?.code || await checkOnline()) throw e;
+      if (e?.code || (!sessionPending() && await checkOnline())) throw e;
     }
   }
 

@@ -1,6 +1,7 @@
 import { BehaviorSubject, firstValueFrom, from, race } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
+import { sessionPending } from './saved-user';
 
 /**
  * Si el servidor responde de verdad. `navigator.onLine` solo dice que hay
@@ -50,9 +51,18 @@ export function checkOnline(): Promise<boolean> {
 }
 
 /** Lecturas y renovación de sesión: se pueden cortar y repetir. Un guardado no: pudo haberse aplicado. */
-function canAbort(input: RequestInfo | URL, init?: RequestInit): boolean {
+function canAbort(url: string, init?: RequestInit): boolean {
   const method = init?.method ?? 'GET';
-  return method === 'GET' || method === 'HEAD' || String(input).includes('grant_type=refresh_token');
+  return method === 'GET' || method === 'HEAD' || url.includes('grant_type=refresh_token');
+}
+
+/**
+ * Con la sesión vencida sin renovar, Supabase consulta como anónimo: el
+ * servidor respondería listas vacías y pisarían lo guardado en el equipo.
+ */
+function isAnonymousByMistake(init?: RequestInit): boolean {
+  return new Headers(init?.headers).get('Authorization') === `Bearer ${environment.supabase.anonKey}`
+    && sessionPending();
 }
 
 /**
@@ -60,11 +70,14 @@ function canAbort(input: RequestInfo | URL, init?: RequestInit): boolean {
  * conexión; si no hay, las lecturas se cortan en vez de quedar colgadas.
  */
 export const watchedFetch: typeof fetch = async (input, init) => {
+  const url = input instanceof Request ? input.url : String(input);
+  if (!url.includes('/auth/v1/') && isAnonymousByMistake(init)) throw new TypeError('La sesión se está renovando. Intenta de nuevo.');
+
   const abort = new AbortController();
   const cancel = () => abort.abort();
   if (init?.signal?.aborted) cancel();
   init?.signal?.addEventListener('abort', cancel);
-  const offline = canAbort(input, init) ? online$.pipe(filter(on => !on)).subscribe(cancel) : undefined;
+  const offline = canAbort(url, init) ? online$.pipe(filter(on => !on)).subscribe(cancel) : undefined;
   const slow = setTimeout(checkOnline, SLOW_REQUEST_MS);
   try {
     const res = await fetch(input, { ...init, signal: abort.signal });

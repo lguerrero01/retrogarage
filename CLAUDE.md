@@ -62,8 +62,9 @@ inicial por encima del budget de 1 MB. Las vistas nuevas van con `loadComponent`
 Cliente único en `src/app/config/supabase.client.ts`. Dos particularidades que
 **no hay que revertir** (ambas resuelven cuelgues reales del login):
 
-- purga de sesiones `sb-*-auth-token` expiradas de localStorage antes de crear
-  el cliente,
+- la sesión vencida **no** se borra al abrir: Supabase la renueva. `watchedFetch`
+  corta la renovación si no hay conexión y `AuthService` entra con el perfil
+  guardado sin esperarla (antes había una purga, que pedía login sin internet),
 - `auth.lock` reemplazado por un no-op para evitar contención de
   `navigator.locks` entre pestañas.
 
@@ -109,8 +110,7 @@ Servicios en `src/app/services/` (26): `app.service` (carrito, pedidos, menú),
   y la muestra mientras llega el servidor; al volver la red (`NetworkService`)
   recarga todo. Se borra al cerrar sesión.
 - Perfil (`rg-profile`) y configuración (`rg-config`) en localStorage para
-  entrar y ver la tasa sin internet. `supabase.client.ts` no purga la sesión
-  vencida si no hay red.
+  entrar y ver la tasa sin internet.
 - Lecturas que no son realtime (caja, fiado, cuentas, auditoría, historial,
   reportes): `cachedQuery(key, fn)` en `offline/cached-query.ts`. Red primero;
   sin conexión, lo último guardado de ese usuario (30 días). Los errores del
@@ -118,8 +118,9 @@ Servicios en `src/app/services/` (26): `app.service` (carrito, pedidos, menú),
 - `offline/network-state.ts` decide si hay conexión preguntando al servidor, no
   solo con `navigator.onLine`. El fetch de Supabase pasa por ahí: sin conexión
   corta las lecturas, nunca los guardados (pudieron haberse aplicado).
-- Límite conocido: la purga de sesión vencida al abrir sigue usando
-  `navigator.onLine`; con wifi sin internet y token vencido, pide login.
+- Con la sesión vencida sin renovar, `watchedFetch` rechaza las consultas: si
+  salieran como anónimo, RLS devolvería listas vacías y pisarían lo guardado.
+  Al volver la conexión, `renewSession()` renueva y luego se recargan las tablas.
 - Pendiente (fases B–D): cola de envíos para guardar sin conexión.
 
 ### Impresión de recibos
@@ -240,7 +241,6 @@ Deuda conocida, por si toca abordarla:
 
 - Los `<select>` de Angular **no** reaccionan a eventos sintéticos
   (setter + dispatch); usar `mcp__playwright__browser_select_option`.
-- La sesión de Supabase caduca al cambiar de día: re-loguear.
 - Snapshots y volcados van a `.playwright-mcp/` (gitignored). No dejar `.md`
   sueltos en la raíz.
 - Cuentas de prueba: `admin@` / `chef@` / `waiter@retrogarage.com`, clave

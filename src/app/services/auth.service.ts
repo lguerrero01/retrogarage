@@ -1,7 +1,9 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
+import { filter, take } from 'rxjs/operators';
 import { supabase } from '../config/supabase.client';
-import { clearSavedUser, readSavedUser, saveUser } from '../offline/saved-user';
+import { online$ } from '../offline/network-state';
+import { clearSavedUser, hasStoredSession, readSavedUser, saveUser } from '../offline/saved-user';
 import { User, AuthState } from '../models/types';
 
 @Injectable({
@@ -20,6 +22,10 @@ export class AuthService {
   private initialized = false;
 
   constructor() {
+    // Sin conexión Supabase reintenta ~25 s antes de avisar: no se le espera.
+    online$.pipe(filter(on => !on), take(1)).subscribe(() => {
+      if (!this.initialized) this.enterWithSavedUser();
+    });
     supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'INITIAL_SESSION') {
         if (session) {
@@ -29,12 +35,7 @@ export class AuthService {
               .then(() => this.resolveInit());
           }, 0);
         } else {
-          // Sin internet y con el token vencido, Supabase no puede renovarlo y
-          // responde "sin sesión", aunque la sesión sigue guardada. Se entra con
-          // el último perfil; al volver la conexión Supabase renueva el token.
-          const saved = navigator.onLine ? null : readSavedUser();
-          if (saved) this.authStateSubject.next({ isAuthenticated: true, user: saved, idToken: null });
-          this.resolveInit();
+          this.enterWithSavedUser();
         }
       } else if (session) {
         setTimeout(() => {
@@ -45,6 +46,19 @@ export class AuthService {
         this.authStateSubject.next({ isAuthenticated: false, user: null, idToken: null });
       }
     });
+  }
+
+  /**
+   * Sin internet y con el token vencido, Supabase no puede renovarlo y responde
+   * "sin sesión", aunque la sesión sigue guardada. Se entra con el último
+   * perfil; al volver la conexión se renueva el token.
+   */
+  private enterWithSavedUser(): void {
+    const saved = hasStoredSession() ? readSavedUser() : null;
+    if (saved && !this.isAuthenticated()) {
+      this.authStateSubject.next({ isAuthenticated: true, user: saved, idToken: null });
+    }
+    this.resolveInit();
   }
 
   private resolveInit() {

@@ -3,7 +3,7 @@ import { BehaviorSubject } from 'rxjs';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { REALTIME_SUBSCRIBE_STATES } from '@supabase/realtime-js';
 import { debounceTime, filter, skip } from 'rxjs/operators';
-import { supabase } from '../config/supabase.client';
+import { renewSession, supabase } from '../config/supabase.client';
 import { offlineStore } from '../offline/offline-store';
 import { NetworkService } from './network.service';
 
@@ -23,15 +23,19 @@ export class SupabaseRealtimeService implements OnDestroy {
   private channels = new Map<string, RealtimeChannel>();
   private cache = new Map<string, unknown[]>();
   private callbacks = new Map<string, OnRows<unknown>>();
+  private fetchFailed = false;
   private saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(network: NetworkService) {
     // Sin red no llegan eventos: al volver, se recarga todo desde el servidor.
     // La espera evita recargar con cada parpadeo del wifi.
     network.online$.pipe(skip(1), debounceTime(RECONNECT_DELAY_MS), filter(Boolean))
-      .subscribe(() => this.resubscribeAll());
+      .subscribe(() => renewSession().finally(() => this.resubscribeAll()));
     // Lo guardado depende del usuario: al cerrar sesión se borra.
     supabase.auth.onAuthStateChange(event => {
+      // Las tablas que no cargaron porque la sesión estaba vencida se piden de nuevo.
+      // (setTimeout: no se puede llamar a Supabase dentro de este aviso.)
+      if (event === 'TOKEN_REFRESHED' && this.fetchFailed) setTimeout(() => this.resubscribeAll(), 0);
       if (event !== 'SIGNED_OUT') return;
       this.saveTimers.forEach(t => clearTimeout(t));
       this.saveTimers.clear();
@@ -60,7 +64,7 @@ export class SupabaseRealtimeService implements OnDestroy {
     }
 
     supabase.from(table).select('*').then(({ data, error }) => {
-      if (error) { console.error(`[Supabase] fetch ${table}:`, error); return; }
+      if (error) { this.fetchFailed = true; console.error(`[Supabase] fetch ${table}:`, error); return; }
       this.setRows(table, (data ?? []) as T[], onData);
     });
 
@@ -106,6 +110,7 @@ export class SupabaseRealtimeService implements OnDestroy {
     this.channels.forEach(ch => supabase.removeChannel(ch));
     this.channels.clear();
     this.callbacks.clear();
+    this.fetchFailed = false;
     // Mantener el cache para no mostrar vacío mientras re-suscribe
 
     savedCallbacks.forEach((cb, table) => {

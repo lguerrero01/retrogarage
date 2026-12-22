@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { supabase } from '../config/supabase.client';
+import { orOffline } from '../offline/network-state';
 
 export interface StatItem {
   num: string;
@@ -151,11 +152,12 @@ export class RestaurantConfigService {
   }
 
   async load(): Promise<RestaurantConfig> {
-    const { data, error } = await supabase
+    const { data, error } = await orOffline(Promise.resolve(supabase
       .from('restaurant_config')
       .select('*')
       .eq('id', 'main')
-      .maybeSingle();
+      .maybeSingle()
+    )).catch(e => ({ data: null, error: e }));
     if (error) {
       // Sin internet: la última configuración guardada (tasa, nombre del local…).
       const saved = readSavedConfig();
