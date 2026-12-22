@@ -10,6 +10,7 @@ import { AppService } from '../../services/app.service';
 import { CurrencyService } from '../../services/currency.service';
 import { PaymentService } from '../../services/payment.service';
 import { CreditService } from '../../services/credit.service';
+import { OutboxService } from '../../services/outbox.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { ReceiptService } from '../../services/receipt.service';
@@ -405,7 +406,8 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     private payments: PaymentService,
     private credit: CreditService,
     private receipts: ReceiptService,
-    private templates: ReceiptTemplatesService
+    private templates: ReceiptTemplatesService,
+    private outbox: OutboxService
   ) {}
 
   // Fiado (a la cuenta)
@@ -417,6 +419,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   async payToAccount(sess: TableSession) {
+    if (this.outbox.blocked(this.sessionId)) return;
     if (!this.selectedCreditId) { this.toast.warning('Elige un cliente de crédito'); return; }
     if (this.discountReasonMissing()) return;
     this.working = true;
@@ -568,6 +571,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   async settle(sess: TableSession) {
+    if (this.outbox.blocked(this.sessionId)) return;
     if (this.discountReasonMissing()) return;
     if (!this.canSettle) { this.toast.warning('El monto pagado no cubre el total'); return; }
     this.working = true;
@@ -604,6 +608,12 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     this.currency.ensureLoaded();
     this.sessionId = this.route.snapshot.paramMap.get('id') ?? '';
 
+    // Otro equipo ya había abierto esta mesa: se sigue en esa cuenta.
+    this.subs.push(this.outbox.remapped$.subscribe(({ from, to }) => {
+      if (from !== this.sessionId) return;
+      this.sessionId = to;
+      this.router.navigate(['/mesas/cuenta', to], { replaceUrl: true });
+    }));
     this.subs.push(
       combineLatest([
         this.sessionService.sessions$,
@@ -643,7 +653,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   async moveTo(target: RestaurantTable) {
-    if (!this.movingOrder) return;
+    if (!this.movingOrder || this.outbox.blocked(this.sessionId)) return;
     const order = this.movingOrder;
     this.movingOrder = null;
     this.working = true;
@@ -680,7 +690,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   async confirmVoid() {
     const order = this.voidingOrder;
     const reason = this.voidReason.trim();
-    if (!order || !reason) return;
+    if (!order || !reason || this.outbox.blocked(this.sessionId)) return;
     this.working = true;
     try {
       await this.sessionService.voidOrder(order.id, reason);
@@ -763,6 +773,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   }
 
   async closeSession(sess: TableSession) {
+    if (this.outbox.blocked(this.sessionId)) return;
     const ok = await this.confirm.confirm({
       title: 'Cerrar mesa',
       message: `Se cerrará la cuenta de ${this.tableLabel} por $${this.total.toFixed(2)} y la mesa quedará por limpiar.`,

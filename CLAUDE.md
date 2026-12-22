@@ -93,12 +93,12 @@ UI (p. ej. el contexto de mesa activa en `SessionService`).
 mantiene un caché por tabla aplicando los eventos `postgres_changes`
 (INSERT/UPDATE/DELETE). `connected$` alimenta el indicador de conexión.
 
-Servicios en `src/app/services/` (26): `app.service` (carrito, pedidos, menú),
+Servicios en `src/app/services/` (32): `app.service` (carrito, pedidos, menú),
 `order-supabase`, `product-supabase`, `table`, `session`, `payment`, `currency`,
 `inventory`, `cash-register`, `credit`, `business-account`, `audit`,
 `restaurant-config`, `customer`, `category`, `notification`, `toast`,
 `confirm-dialog`, `push-subscription`, `billing`, `kitchen-comanda`, `print`,
-`receipt` + renderers.
+`receipt` + renderers, `outbox`.
 
 ### Sin internet (fase A: abrir y ver)
 
@@ -121,7 +121,17 @@ Servicios en `src/app/services/` (26): `app.service` (carrito, pedidos, menú),
 - Con la sesión vencida sin renovar, `watchedFetch` rechaza las consultas: si
   salieran como anónimo, RLS devolvería listas vacías y pisarían lo guardado.
   Al volver la conexión, `renewSession()` renueva y luego se recargan las tablas.
-- Pendiente (fases B–D): cola de envíos para guardar sin conexión.
+- **Cola de envíos** (`services/outbox.service.ts`, `rg-outbox` en localStorage;
+  sobrevive al cierre de sesión): abrir mesa, enviar pedido, avanzar en cocina y
+  pedir la cuenta van con `outbox.submit()`. Con red salen al momento; sin red
+  esperan y salen en orden. El `id` lo pone la app, así reintentar no duplica.
+  `SupabaseRealtimeService` pinta lo pendiente encima de los datos del servidor.
+  Al enviar tarde: si la mesa ya tenía cuenta, el pedido pasa a esa; si la cuenta
+  se cerró, se rechaza y el aviso fijo lo muestra (reintentar o descartar).
+- Lo que no pasa por la cola (cobrar, fiar, anular, mover, unir, completar) se
+  frena con `outbox.blocked(id)`: exige conexión y nada pendiente en esa cuenta.
+- Pendiente (fases C–D): dinero sin internet. Dos equipos sin red podrían cobrar
+  la misma mesa; hay que decidir la regla antes de programarlo.
 
 ### Impresión de recibos
 

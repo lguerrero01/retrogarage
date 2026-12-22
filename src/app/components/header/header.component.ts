@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { LucideAngularModule, ChefHat, LogOut, User } from 'lucide-angular';
+import { ConfirmDialogService } from '../../services/confirm-dialog.service';
+import { OutboxService } from '../../services/outbox.service';
 import { AuthService } from '../../services/auth.service';
 import { NotificationPanelComponent } from '../notification-panel/notification-panel.component';
 import { ConnectionStatusComponent } from '../connection-status/connection-status.component';
@@ -27,6 +29,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   constructor(
     private authService: AuthService,
+    private outbox: OutboxService,
+    private confirmDialog: ConfirmDialogService,
     private router: Router
   ) {}
 
@@ -47,7 +51,16 @@ export class HeaderComponent implements OnInit, OnDestroy {
     return this.router.isActive('/kitchen', SUBSET_MATCH);
   }
 
-  logout() {
+  async logout() {
+    const pending = this.outbox.ops$.value.length;
+    if (pending) {
+      const ok = await this.confirmDialog.confirm({
+        title: 'Hay cambios sin enviar',
+        message: `Quedan ${pending} sin guardar en el servidor. Si sales, se enviarán cuando vuelvas a entrar con tu usuario en este equipo.`,
+        confirmText: 'Salir igual', danger: true
+      });
+      if (!ok) return;
+    }
     this.authService.logout();
     this.router.navigate(['/menu']);
   }

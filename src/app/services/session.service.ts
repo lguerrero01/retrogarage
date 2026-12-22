@@ -6,6 +6,7 @@ import { SupabaseRealtimeService } from './supabase-realtime.service';
 import { AuthService } from './auth.service';
 import { TableService } from './table.service';
 import { AppService } from './app.service';
+import { OutboxService, OutboxWrite } from './outbox.service';
 
 interface DbSession {
   id: string;
@@ -51,8 +52,14 @@ export class SessionService {
     private realtime: SupabaseRealtimeService,
     private auth: AuthService,
     private tables: TableService,
-    private app: AppService
-  ) {}
+    private app: AppService,
+    private outbox: OutboxService
+  ) {
+    this.outbox.remapped$.subscribe(({ from, to }) => {
+      const active = this.activeSubject.value;
+      if (active?.sessionId === from) this.setActive({ ...active, sessionId: to });
+    });
+  }
 
   start(): void {
     if (this.started) return;
@@ -89,25 +96,23 @@ export class SessionService {
     this.setActive(null);
   }
 
-  /** Abre una cuenta en una mesa libre y la deja como sesión activa. */
+  /** Abre una cuenta en una mesa libre y la deja como sesión activa. Funciona sin internet (cola de envíos). */
   async openSession(table: RestaurantTable, guestCount: number, customerName: string): Promise<TableSession> {
     const waiterId = this.auth.getCurrentUser()?.id ?? null;
-    const { data, error } = await supabase
-      .from('table_sessions')
-      .insert({
-        table_id: table.id,
-        waiter_id: waiterId,
-        status: 'open',
-        guest_count: guestCount || 1,
-        customer_name: customerName ?? ''
-      })
-      .select()
-      .single();
-    if (error) throw error;
+    const row = {
+      id: crypto.randomUUID() as string,
+      table_id: table.id,
+      waiter_id: waiterId,
+      status: 'open' as const,
+      guest_count: guestCount || 1,
+      customer_name: customerName ?? ''
+    };
+    await this.outbox.submit(`Abrir ${table.label}`, [
+      { table: 'table_sessions', type: 'insert', row, timeColumn: 'opened_at' },
+      { table: 'restaurant_tables', type: 'update', row: { id: table.id, status: 'occupied' }, fromStatus: ['free', 'dirty'] }
+    ]);
 
-    await this.tables.setStatus(table.id, 'occupied');
-
-    const session = toSession(data as DbSession);
+    const session = toSession({ ...row, total: 0, opened_at: new Date().toISOString(), closed_at: null });
     this.setActive({
       sessionId: session.id,
       tableId: table.id,
@@ -202,12 +207,13 @@ export class SessionService {
 
   /** Marca la cuenta como "esperando pago" (mesa en amarillo). */
   async requestBill(session: TableSession): Promise<void> {
-    const { error } = await supabase
-      .from('table_sessions')
-      .update({ status: 'bill' })
-      .eq('id', session.id);
-    if (error) throw error;
-    if (session.tableId) await this.tables.setStatus(session.tableId, 'bill');
+    const writes: OutboxWrite[] = [
+      { table: 'table_sessions', type: 'update', row: { id: session.id, status: 'bill' }, fromStatus: ['open'] }
+    ];
+    if (session.tableId) {
+      writes.push({ table: 'restaurant_tables', type: 'update', row: { id: session.tableId, status: 'bill' }, fromStatus: ['free', 'occupied'] });
+    }
+    await this.outbox.submit('Pedir la cuenta', writes);
   }
 
   /**

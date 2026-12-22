@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { LucideAngularModule, ChefHat, Lock, Mail, Eye, EyeOff } from 'lucide-angular';
+import { SESSION_KEY } from '../../offline/saved-user';
 import { AuthService } from '../../services/auth.service';
 
 @Component({
@@ -60,11 +61,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     } catch (err: any) {
       if (err?.message === 'TIMEOUT') {
         // Clear stale session so the next attempt works without page reload
-        for (const key of Object.keys(localStorage)) {
-          if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
-            localStorage.removeItem(key);
-          }
-        }
+        localStorage.removeItem(SESSION_KEY);
         this.errorMessage = 'La conexión tardó demasiado. Intenta de nuevo.';
       } else {
         this.errorMessage = 'Correo o contraseña incorrectos';

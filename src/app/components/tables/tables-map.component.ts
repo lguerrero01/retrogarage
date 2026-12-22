@@ -8,6 +8,7 @@ import { TableService } from '../../services/table.service';
 import { SessionService } from '../../services/session.service';
 import { AppService } from '../../services/app.service';
 import { AuthService } from '../../services/auth.service';
+import { OutboxService } from '../../services/outbox.service';
 import { ToastService } from '../../services/toast.service';
 import { RestaurantTable, TableStatus, TableSession, Order } from '../../models/types';
 
@@ -281,6 +282,7 @@ export class TablesMapComponent implements OnInit, OnDestroy {
     private appService: AppService,
     private auth: AuthService,
     private toast: ToastService,
+    private outbox: OutboxService,
     private router: Router
   ) {}
 
@@ -368,6 +370,7 @@ export class TablesMapComponent implements OnInit, OnDestroy {
     if (!this.mergeSource) return;
     const source = this.mergeSource;
     this.mergeSource = null;
+    if (this.outbox.blocked(this.sessionFor(source)?.id)) return;
     this.working = true;
     try {
       await this.sessionService.mergeTables(source, target);
@@ -380,6 +383,7 @@ export class TablesMapComponent implements OnInit, OnDestroy {
   }
 
   async separar(t: RestaurantTable) {
+    if (this.outbox.blocked(t.id)) return;
     try {
       await this.sessionService.unmergeTable(t);
       this.selected = null;
@@ -400,7 +404,7 @@ export class TablesMapComponent implements OnInit, OnDestroy {
   }
 
   async changeStatus(status: TableStatus) {
-    if (!this.selected) return;
+    if (!this.selected || this.outbox.blocked(this.selected.id)) return;
     try {
       await this.tableService.setStatus(this.selected.id, status);
       this.selected = null;

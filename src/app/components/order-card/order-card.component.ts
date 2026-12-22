@@ -5,6 +5,7 @@ import { Order } from '../../models/types';
 import { AppService } from '../../services/app.service';
 import { AuthService } from '../../services/auth.service';
 import { BillingService } from '../../services/billing.service';
+import { OutboxService } from '../../services/outbox.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { ComandaModalComponent } from '../comanda-modal/comanda-modal.component';
@@ -42,7 +43,8 @@ export class OrderCardComponent {
     private authService: AuthService,
     private billingService: BillingService,
     private toast: ToastService,
-    private confirmDialog: ConfirmDialogService
+    private confirmDialog: ConfirmDialogService,
+    private outbox: OutboxService
   ) {}
 
   get isDelivery(): boolean {
@@ -116,7 +118,7 @@ export class OrderCardComponent {
     }
   }
 
-  getNextStatus(currentStatus: Order['status']): Order['status'] {
+  getNextStatus(currentStatus: Order['status']): 'preparing' | 'ready' | 'completed' | null {
     switch (currentStatus) {
       case 'pending':
         return 'preparing';
@@ -125,7 +127,7 @@ export class OrderCardComponent {
       case 'ready':
         return 'completed';
       default:
-        return currentStatus;
+        return null;
     }
   }
 
@@ -155,6 +157,8 @@ export class OrderCardComponent {
 
   advanceStatus() {
     const nextStatus = this.getNextStatus(this.order.status);
+    if (!nextStatus) return;
+    if (nextStatus === 'completed' && this.outbox.blocked(this.order.id)) return;
     this.appService.updateOrderStatus(this.order.id, nextStatus);
     const messages: Partial<Record<Order['status'], string>> = {
       preparing: 'Preparación iniciada',
@@ -166,6 +170,7 @@ export class OrderCardComponent {
   }
 
   async cancelOrder() {
+    if (this.outbox.blocked(this.order.id)) return;
     const ok = await this.confirmDialog.confirm({
       title: 'Cancelar pedido',
       message: `¿Cancelar el pedido #${this.order.id.slice(-6)} de ${this.order.customer.name}? Esta acción no se puede deshacer.`,

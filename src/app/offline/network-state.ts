@@ -60,8 +60,9 @@ function canAbort(url: string, init?: RequestInit): boolean {
  * Con la sesión vencida sin renovar, Supabase consulta como anónimo: el
  * servidor respondería listas vacías y pisarían lo guardado en el equipo.
  */
-function isAnonymousByMistake(init?: RequestInit): boolean {
-  return new Headers(init?.headers).get('Authorization') === `Bearer ${environment.supabase.anonKey}`
+function isAnonymousByMistake(url: string, init?: RequestInit): boolean {
+  return !url.includes('/auth/v1/')
+    && new Headers(init?.headers).get('Authorization') === `Bearer ${environment.supabase.anonKey}`
     && sessionPending();
 }
 
@@ -71,7 +72,7 @@ function isAnonymousByMistake(init?: RequestInit): boolean {
  */
 export const watchedFetch: typeof fetch = async (input, init) => {
   const url = input instanceof Request ? input.url : String(input);
-  if (!url.includes('/auth/v1/') && isAnonymousByMistake(init)) throw new TypeError('La sesión se está renovando. Intenta de nuevo.');
+  if (isAnonymousByMistake(url, init)) throw new TypeError('La sesión se está renovando. Intenta de nuevo.');
 
   const abort = new AbortController();
   const cancel = () => abort.abort();
@@ -93,7 +94,7 @@ export const watchedFetch: typeof fetch = async (input, init) => {
 };
 
 /** Espera el resultado, pero falla en cuanto se confirma que no hay conexión. */
-export function orOffline<T>(request: Promise<T>): Promise<T> {
+export function orOffline<T>(request: PromiseLike<T>): Promise<T> {
   return firstValueFrom(race(
     from(request),
     online$.pipe(filter(on => !on), map((): never => { throw new Error('Sin internet'); }))

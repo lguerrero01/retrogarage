@@ -152,12 +152,12 @@ export class RestaurantConfigService {
   }
 
   async load(): Promise<RestaurantConfig> {
-    const { data, error } = await orOffline(Promise.resolve(supabase
+    const { data, error } = await orOffline(supabase
       .from('restaurant_config')
       .select('*')
       .eq('id', 'main')
       .maybeSingle()
-    )).catch(e => ({ data: null, error: e }));
+    ).catch(e => ({ data: null, error: e }));
     if (error) {
       // Sin internet: la última configuración guardada (tasa, nombre del local…).
       const saved = readSavedConfig();

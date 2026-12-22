@@ -9,6 +9,7 @@ import { AuthService } from './auth.service';
 import { ProductSupabaseService } from './product-supabase.service';
 import { OrderSupabaseService } from './order-supabase.service';
 import { dbOrderToOrder } from './order-supabase.service';
+import { OutboxService } from './outbox.service';
 import { PushSubscriptionService } from './push-subscription.service';
 
 interface DbOrder {
@@ -83,11 +84,17 @@ export class AppService {
     private authService: AuthService,
     private productService: ProductSupabaseService,
     private orderService: OrderSupabaseService,
-    private pushService: PushSubscriptionService
+    private pushService: PushSubscriptionService,
+    private outbox: OutboxService
   ) {
     try { localStorage.removeItem('restaurant-orders'); } catch { /* copia vieja: los pedidos ya no se guardan aquí */ }
     this.initRealtimeListeners();
     this.loadArchivedOrders();
+    // Push a todos los chefs/admins (incluso con la app cerrada) cuando el pedido
+    // llega al servidor: al momento, o al volver la conexión.
+    this.outbox.applied$.pipe(filter(({ write }) => write.table === 'orders' && write.type === 'insert'))
+      .subscribe(({ write: { row } }) =>
+        this.pushService.sendToChefs(row.id, (row['customer_preferences'] as { name?: string })?.name ?? ''));
 
     // Al hacer login, el fetch inicial pudo haber corrido sin auth (RLS vacío).
     // Re-fetch con el token activo para poblar los datos correctamente.
@@ -222,8 +229,6 @@ export class AppService {
           this.clearCart();
         }
         this.notificationService.notifyNewOrder(order.id, customer.name);
-        // Push a todos los chefs/admins (incluso con la app cerrada)
-        this.pushService.sendToChefs(order.id, customer.name);
         return order;
       })
       .catch(err => {
@@ -232,31 +237,29 @@ export class AppService {
       });
   }
 
-  updateOrderStatus(orderId: string, status: Order['status']) {
-    if (status === 'completed') {
-      const order = this.ordersSubject.value.find(o => o.id === orderId);
-      if (order) {
-        const completedOrder = { ...order, status: 'completed' as const };
-        // Actualización optimista: mueve el pedido a archivados de inmediato
-        // para que las estadísticas no tengan un gap mientras llega el realtime DELETE
-        this.archivedOrdersSubject.next([completedOrder, ...this.archivedOrdersSubject.value]);
+  updateOrderStatus(orderId: string, status: 'preparing' | 'ready' | 'completed') {
+    const order = this.ordersSubject.value.find(o => o.id === orderId);
+    if (!order) return;
 
-        this.orderService.updateStatus(orderId, 'completed')
-          .then(() => this.orderService.archiveOrder(completedOrder))
-          .then(() => this.loadArchivedOrders()) // sincroniza con Supabase
-          .catch(console.error);
-
-        // Quita el pedido de la lista activa optimísticamente
-        this.ordersSubject.next(this.ordersSubject.value.filter(o => o.id !== orderId));
-        return;
-      }
+    if (status !== 'completed') {
+      // La cola de envíos ya muestra el cambio en la lista mientras se guarda.
+      this.orderService.advanceStatus(order, status)
+        .catch(err => console.error('Error updating status:', err));
+      return;
     }
 
-    this.orderService.updateStatus(orderId, status)
-      .catch(err => console.error('Error updating status:', err));
+    const completedOrder = { ...order, status };
+    // Actualización optimista: mueve el pedido a archivados de inmediato
+    // para que las estadísticas no tengan un gap mientras llega el realtime DELETE
+    this.archivedOrdersSubject.next([completedOrder, ...this.archivedOrdersSubject.value]);
 
-    const updated = this.ordersSubject.value.map(o => o.id === orderId ? { ...o, status } : o);
-    this.ordersSubject.next(updated);
+    this.orderService.updateStatus(orderId, 'completed')
+      .then(() => this.orderService.archiveOrder(completedOrder))
+      .then(() => this.loadArchivedOrders()) // sincroniza con Supabase
+      .catch(console.error);
+
+    // Quita el pedido de la lista activa optimísticamente
+    this.ordersSubject.next(this.ordersSubject.value.filter(o => o.id !== orderId));
   }
 
   cancelOrder(orderId: string): Promise<void> {

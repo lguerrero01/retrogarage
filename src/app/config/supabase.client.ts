@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 import { watchedFetch } from '../offline/network-state';
+import { SESSION_KEY } from '../offline/saved-user';
 
 // La sesión vencida NO se borra al abrir: Supabase la renueva solo. Antes se
 // purgaba porque una renovación colgada bloqueaba el login; ahora watchedFetch
@@ -12,7 +13,7 @@ const noopLock = <R>(_name: string, _timeout: number, fn: () => Promise<R>): Pro
 export const supabase = createClient(
   environment.supabase.url,
   environment.supabase.anonKey,
-  { auth: { lock: noopLock }, global: { fetch: watchedFetch } }
+  { auth: { lock: noopLock, storageKey: SESSION_KEY }, global: { fetch: watchedFetch } }
 );
 
 /**

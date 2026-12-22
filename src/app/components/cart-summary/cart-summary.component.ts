@@ -6,6 +6,7 @@ import { Subscription } from 'rxjs';
 import { LucideAngularModule, X, Plus, Minus, ShoppingBag, LogIn } from 'lucide-angular';
 import { AppService } from '../../services/app.service';
 import { AuthService } from '../../services/auth.service';
+import { OutboxService } from '../../services/outbox.service';
 import { ToastService } from '../../services/toast.service';
 import { SessionService } from '../../services/session.service';
 import { CurrencyService } from '../../services/currency.service';
@@ -55,6 +56,7 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
     public currency: CurrencyService,
     private configService: RestaurantConfigService,
     private router: Router,
+    private outbox: OutboxService,
   ) {}
 
   ngOnInit() {
@@ -179,7 +181,9 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
       return;
     }
     this.held.clear();
-    this.toast.success(
+    if (this.outbox.isPending(order.id)) {
+      this.toast.warning('Sin conexión: el pedido quedó en este equipo y llegará a cocina al volver. Avisa a cocina.', 8000);
+    } else this.toast.success(
       partial
         ? `Ronda enviada · ${remaining.length} ítem(s) retenidos`
         : (session ? `Pedido enviado · ${session.tableLabel}` : 'Pedido enviado a cocina')

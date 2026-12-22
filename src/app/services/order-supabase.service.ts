@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
 import { cachedQuery } from '../offline/cached-query';
+import { OutboxService } from './outbox.service';
 import { Order, CartItem, Customer, OrderType, DeliveryAddress } from '../models/types';
 
 interface DbOrder {
@@ -55,7 +56,9 @@ export function dbOrderToOrder(o: DbOrder): Order {
 
 @Injectable({ providedIn: 'root' })
 export class OrderSupabaseService {
+  constructor(private outbox: OutboxService) {}
 
+  /** Pasa por la cola de envíos: sin internet queda pendiente (`outbox.isPending(order.id)`). */
   async createOrder(
     items: CartItem[],
     customer: Customer,
@@ -65,27 +68,33 @@ export class OrderSupabaseService {
     const tableNum = parseInt((customer.table ?? '').replace(/\D/g, ''), 10) || 0;
     const total = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
 
-    const { data, error } = await supabase
-      .from('orders')
-      .insert({
-        waiter_id: waiterId,
-        table_number: tableNum,
-        items,
-        total,
-        status: 'pending',
-        customer_preferences: { name: customer.name, phone: customer.phone, notes: customer.notes },
-        session_id: session?.sessionId ?? null,
-        table_id: session?.tableId ?? null
-      })
-      .select()
-      .single();
-    if (error) throw error;
-    return dbOrderToOrder(data as DbOrder);
+    const row = {
+      id: crypto.randomUUID() as string,
+      waiter_id: waiterId,
+      table_number: tableNum,
+      items,
+      total,
+      status: 'pending' as const,
+      customer_preferences: { name: customer.name, phone: customer.phone, notes: customer.notes },
+      session_id: session?.sessionId ?? null,
+      table_id: session?.tableId ?? null
+    };
+    const label = `Pedido · ${customer.table || customer.name}`;
+    await this.outbox.submit(label, [{ table: 'orders', type: 'insert', row, timeColumn: 'created_at' }]);
+    return dbOrderToOrder({ ...row, created_at: new Date().toISOString() });
   }
 
   async updateStatus(id: string, status: Order['status']): Promise<void> {
     const { error } = await supabase.from('orders').update({ status }).eq('id', id);
     if (error) throw error;
+  }
+
+  /** Avance en cocina, por la cola de envíos. Solo hacia adelante: otro equipo pudo ir más lejos. */
+  async advanceStatus(order: Order, status: 'preparing' | 'ready'): Promise<void> {
+    await this.outbox.submit(`Pedido #${order.id.slice(-6)} · ${status === 'ready' ? 'listo' : 'preparando'}`, [{
+      table: 'orders', type: 'update', row: { id: order.id, status },
+      fromStatus: status === 'ready' ? ['pending', 'preparing'] : ['pending']
+    }]);
   }
 
   async archiveOrder(order: Order): Promise<void> {

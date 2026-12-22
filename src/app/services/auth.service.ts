@@ -23,9 +23,7 @@ export class AuthService {
 
   constructor() {
     // Sin conexión Supabase reintenta ~25 s antes de avisar: no se le espera.
-    online$.pipe(filter(on => !on), take(1)).subscribe(() => {
-      if (!this.initialized) this.enterWithSavedUser();
-    });
+    online$.pipe(filter(on => !on), take(1)).subscribe(() => this.enterWithSavedUser());
     supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'INITIAL_SESSION') {
         if (session) {
@@ -54,6 +52,7 @@ export class AuthService {
    * perfil; al volver la conexión se renueva el token.
    */
   private enterWithSavedUser(): void {
+    if (this.initialized) return;
     const saved = hasStoredSession() ? readSavedUser() : null;
     if (saved && !this.isAuthenticated()) {
       this.authStateSubject.next({ isAuthenticated: true, user: saved, idToken: null });
