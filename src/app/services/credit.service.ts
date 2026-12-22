@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
+import { cachedQuery } from '../offline/cached-query';
 import { CreditCustomer, CreditTransaction } from '../models/types';
 
 function toCustomer(r: any): CreditCustomer {
@@ -23,12 +24,14 @@ function toTransaction(r: any): CreditTransaction {
 @Injectable({ providedIn: 'root' })
 export class CreditService {
   async list(): Promise<CreditCustomer[]> {
-    const { data, error } = await supabase
-      .from('credit_customers')
-      .select('*')
-      .order('name');
-    if (error) throw error;
-    return (data as any[]).map(toCustomer);
+    return cachedQuery('credit-customers', async () => {
+      const { data, error } = await supabase
+        .from('credit_customers')
+        .select('*')
+        .order('name');
+      if (error) throw error;
+      return (data as any[]).map(toCustomer);
+    });
   }
 
   async create(name: string, phone: string, creditLimit: number): Promise<CreditCustomer> {
@@ -57,14 +60,16 @@ export class CreditService {
   }
 
   async transactions(customerId: string): Promise<CreditTransaction[]> {
-    const { data, error } = await supabase
-      .from('credit_transactions')
-      .select('id, customer_id, type, amount, note, reversal_of, created_at')
-      .eq('customer_id', customerId)
-      .order('created_at', { ascending: false })
-      .limit(200);
-    if (error) throw error;
-    return (data as any[]).map(toTransaction);
+    return cachedQuery(`credit-transactions:${customerId}`, async () => {
+      const { data, error } = await supabase
+        .from('credit_transactions')
+        .select('id, customer_id, type, amount, note, reversal_of, created_at')
+        .eq('customer_id', customerId)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      return (data as any[]).map(toTransaction);
+    });
   }
 
   /** Anula un cargo o abono: revierte el saldo y queda en auditoría con el motivo. */

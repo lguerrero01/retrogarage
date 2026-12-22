@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
+import { cachedQuery } from '../offline/cached-query';
 import { AuditEntry } from '../models/types';
 
 interface DbAudit {
@@ -30,13 +31,15 @@ function toEntry(r: DbAudit): AuditEntry {
 export class AuditService {
   /** Historial de auditoría (solo admin puede leerlo por RLS). */
   async getRecent(limit = 200): Promise<AuditEntry[]> {
-    const { data, error } = await supabase
-      .from('audit_log')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    return (data as DbAudit[]).map(toEntry);
+    return cachedQuery(`audit:${limit}`, async () => {
+      const { data, error } = await supabase
+        .from('audit_log')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return (data as DbAudit[]).map(toEntry);
+    });
   }
 
   /** Registra un evento genérico de auditoría. */

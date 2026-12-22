@@ -283,7 +283,9 @@ export class ReportesViewComponent implements OnInit {
       this.days = days;
       this.selDay = this.selHour = null;
     } catch (e: any) {
-      if (id === this.reqId) this.toast.error(e?.message ?? 'No se pudo calcular el reporte');
+      if (id !== this.reqId) return;
+      this.report = this.prev = null;   // no dejar a la vista el rango anterior
+      this.toast.error(e?.message ?? 'No se pudo calcular el reporte');
     } finally {
       if (id === this.reqId) this.loading = false;
     }

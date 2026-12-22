@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
+import { cachedQuery } from '../offline/cached-query';
 import { CashRegister, CashMovement, CashReport, CashCurrency } from '../models/types';
 import { AuthService } from './auth.service';
 
@@ -45,16 +46,18 @@ export class CashRegisterService {
 
   /** Caja abierta del cajero actual (si hay). */
   async getActive(): Promise<CashRegister | null> {
-    const uid = this.auth.getCurrentUser()?.id;
-    if (!uid) return null;
-    const { data, error } = await supabase
-      .from('cash_registers')
-      .select('*')
-      .eq('cashier_id', uid)
-      .eq('status', 'open')
-      .maybeSingle();
-    if (error) throw error;
-    return data ? toRegister(data) : null;
+    return cachedQuery('cash-active', async () => {
+      const uid = this.auth.getCurrentUser()?.id;
+      if (!uid) return null;
+      const { data, error } = await supabase
+        .from('cash_registers')
+        .select('*')
+        .eq('cashier_id', uid)
+        .eq('status', 'open')
+        .maybeSingle();
+      if (error) throw error;
+      return data ? toRegister(data) : null;
+    });
   }
 
   async addMovement(registerId: string, type: 'in' | 'out', amount: CashAmount, reason: string): Promise<void> {
@@ -93,17 +96,19 @@ export class CashRegisterService {
   }
 
   async getMovements(registerId: string): Promise<CashMovement[]> {
-    const { data, error } = await supabase
-      .from('cash_movements')
-      .select('*')
-      .eq('register_id', registerId)
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    return (data as any[]).map(m => ({
-      id: m.id, registerId: m.register_id, type: m.type, amount: Number(m.amount),
-      currency: m.currency === 'bs' ? 'bs' : 'usd', origAmount: Number(m.orig_amount ?? 0),
-      reason: m.reason, createdAt: m.created_at
-    }));
+    return cachedQuery(`cash-movements:${registerId}`, async () => {
+      const { data, error } = await supabase
+        .from('cash_movements')
+        .select('*')
+        .eq('register_id', registerId)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data as any[]).map(m => ({
+        id: m.id, registerId: m.register_id, type: m.type, amount: Number(m.amount),
+        currency: m.currency === 'bs' ? 'bs' : 'usd', origAmount: Number(m.orig_amount ?? 0),
+        reason: m.reason, createdAt: m.created_at
+      }));
+    });
   }
 
   async closeRegister(id: string, countedUsd: number, countedBs: number, countedPos: number, rate: number): Promise<void> {
@@ -115,19 +120,23 @@ export class CashRegisterService {
 
   /** Turnos (para reportes Z). Admin ve todos; cajero ve los suyos por RLS. */
   async getRegisters(limit = 50): Promise<CashRegister[]> {
-    const { data, error } = await supabase
-      .from('cash_registers')
-      .select('*')
-      .order('opened_at', { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    return (data as any[]).map(toRegister);
+    return cachedQuery(`cash-registers:${limit}`, async () => {
+      const { data, error } = await supabase
+        .from('cash_registers')
+        .select('*')
+        .order('opened_at', { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return (data as any[]).map(toRegister);
+    });
   }
 
   /** Reporte de corte X (caja abierta) o Z (cerrada) con desglose por método. */
   async getReport(id: string): Promise<CashReport> {
-    const { data, error } = await supabase.rpc('cash_register_report', { p_id: id });
-    if (error) throw error;
-    return data as CashReport;
+    return cachedQuery(`cash-report:${id}`, async () => {
+      const { data, error } = await supabase.rpc('cash_register_report', { p_id: id });
+      if (error) throw error;
+      return data as CashReport;
+    });
   }
 }

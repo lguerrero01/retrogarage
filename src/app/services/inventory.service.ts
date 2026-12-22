@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { supabase } from '../config/supabase.client';
+import { cachedQuery } from '../offline/cached-query';
 import { InventoryItem, InventoryMovement, InventoryMovementType, RecipeIngredient, StockCountChange } from '../models/types';
 import { SupabaseRealtimeService } from './supabase-realtime.service';
 import { AuthService } from './auth.service';
@@ -180,15 +181,17 @@ export class InventoryService {
   }
 
   async getMovements(itemId?: string, fromDate?: string): Promise<InventoryMovement[]> {
-    let q = supabase
-      .from('inventory_movements')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(500);
-    if (itemId) q = q.eq('item_id', itemId);
-    if (fromDate) q = q.gte('created_at', fromDate);
-    const { data, error } = await q;
-    if (error) throw error;
-    return (data as DbMovement[]).map(toMovement);
+    return cachedQuery(`inventory-movements:${itemId ?? 'all'}:${fromDate ?? ''}`, async () => {
+      let q = supabase
+        .from('inventory_movements')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (itemId) q = q.eq('item_id', itemId);
+      if (fromDate) q = q.gte('created_at', fromDate);
+      const { data, error } = await q;
+      if (error) throw error;
+      return (data as DbMovement[]).map(toMovement);
+    });
   }
 }

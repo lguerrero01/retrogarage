@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
+import { cachedQuery } from '../offline/cached-query';
 import { BusinessAccount, AccountKind, AccountCurrency } from '../models/types';
 
 function toAccount(r: any): BusinessAccount {
@@ -17,12 +18,14 @@ function toAccount(r: any): BusinessAccount {
 @Injectable({ providedIn: 'root' })
 export class BusinessAccountService {
   async list(): Promise<BusinessAccount[]> {
-    const { data, error } = await supabase
-      .from('business_accounts')
-      .select('*')
-      .order('created_at');
-    if (error) throw error;
-    return (data as any[]).map(toAccount);
+    return cachedQuery('business-accounts', async () => {
+      const { data, error } = await supabase
+        .from('business_accounts')
+        .select('*')
+        .order('created_at');
+      if (error) throw error;
+      return (data as any[]).map(toAccount);
+    });
   }
 
   async create(name: string, kind: AccountKind, currency: AccountCurrency, opening: number): Promise<BusinessAccount> {

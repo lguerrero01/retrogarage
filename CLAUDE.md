@@ -111,10 +111,16 @@ Servicios en `src/app/services/` (26): `app.service` (carrito, pedidos, menú),
 - Perfil (`rg-profile`) y configuración (`rg-config`) en localStorage para
   entrar y ver la tasa sin internet. `supabase.client.ts` no purga la sesión
   vencida si no hay red.
-- Pendiente (fases B–D): cola de envíos para guardar sin conexión. Antes de
-  la cola: (1) una capa común `cachedQuery` para las lecturas que no son
-  realtime (caja, fiado, historial, reportes), y (2) que `NetworkService` no
-  dependa solo de `navigator.onLine`, que sigue en `true` con wifi sin internet.
+- Lecturas que no son realtime (caja, fiado, cuentas, auditoría, historial,
+  reportes): `cachedQuery(key, fn)` en `offline/cached-query.ts`. Red primero;
+  sin conexión, lo último guardado de ese usuario (30 días). Los errores del
+  servidor se lanzan igual. Una lectura nueva debe usarlo.
+- `offline/network-state.ts` decide si hay conexión preguntando al servidor, no
+  solo con `navigator.onLine`. El fetch de Supabase pasa por ahí: sin conexión
+  corta las lecturas, nunca los guardados (pudieron haberse aplicado).
+- Límite conocido: la purga de sesión vencida al abrir sigue usando
+  `navigator.onLine`; con wifi sin internet y token vencido, pide login.
+- Pendiente (fases B–D): cola de envíos para guardar sin conexión.
 
 ### Impresión de recibos
 

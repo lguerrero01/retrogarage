@@ -45,6 +45,21 @@ export const offlineStore = {
   async set(key: string, value: unknown): Promise<void> {
     await run('readwrite', s => s.put(value, key));
   },
+  /** Borra las entradas cuya clave empieza con `prefix` y cumplen `drop`. */
+  async prune<T>(prefix: string, drop: (value: T) => boolean): Promise<void> {
+    const db = await openDb();
+    if (!db) return;
+    try {
+      const range = IDBKeyRange.bound(prefix, prefix + '\uffff');
+      const req = db.transaction(STORE, 'readwrite').objectStore(STORE).openCursor(range);
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        if (drop(cursor.value)) cursor.delete();
+        cursor.continue();
+      };
+    } catch { /* sin almacenamiento */ }
+  },
   /** Borra todo lo guardado (al cerrar sesión: los datos dependen del usuario). */
   async clear(): Promise<void> {
     await run('readwrite', s => s.clear());

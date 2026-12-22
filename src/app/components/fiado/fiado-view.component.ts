@@ -255,6 +255,7 @@ export class FiadoViewComponent implements OnInit {
   async openHistory(c: CreditCustomer): Promise<void> {
     this.historyCustomer = c;
     this.reversing = null;
+    this.txs = [];   // no mostrar los del cliente anterior si falla la carga
     await this.loadTxs();
   }
 

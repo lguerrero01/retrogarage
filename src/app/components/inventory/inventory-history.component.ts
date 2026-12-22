@@ -113,8 +113,9 @@ export class InventoryHistoryComponent implements OnInit {
     try {
       const from = this.fromDate ? new Date(this.fromDate).toISOString() : undefined;
       this.movements = await this.inventory.getMovements(this.item?.id, from);
-    } catch {
+    } catch (e: any) {
       this.movements = [];
+      this.toast.error(e?.message ?? 'No se pudo cargar el historial');
     } finally {
       this.reversed = new Set(this.movements.map(m => m.reversalOf).filter((id): id is string => !!id));
       this.loading = false;

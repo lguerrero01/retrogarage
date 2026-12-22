@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
+import { cachedQuery } from '../offline/cached-query';
 import { PaymentEntry, RecipeIngredient, recipeCost } from '../models/types';
 import { dayKey, startOfDay } from '../utils/date';
 import { UserAdminService } from './user-admin.service';
@@ -53,7 +54,12 @@ export class ReportService {
    * from/to: cualquier hora de esos días locales; el rango incluye ambos.
    * `waiters: false` salta el desglose por mesero (p. ej. el período de comparación).
    */
-  async build(from: Date, to: Date, opts: { waiters?: boolean } = {}): Promise<SalesReport> {
+  build(from: Date, to: Date, opts: { waiters?: boolean } = {}): Promise<SalesReport> {
+    const key = `report:${dayKey(from)}:${dayKey(to)}:${opts.waiters === false ? 'basic' : 'full'}`;
+    return cachedQuery(key, () => this.compute(from, to, opts));
+  }
+
+  private async compute(from: Date, to: Date, opts: { waiters?: boolean }): Promise<SalesReport> {
     const start = startOfDay(from);
     const end = new Date(startOfDay(to).getTime() + DAY_MS);
     const s = start.toISOString(), e = end.toISOString();

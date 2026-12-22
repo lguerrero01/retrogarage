@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
+import { cachedQuery } from '../offline/cached-query';
 import { Order, CartItem, Customer, OrderType, DeliveryAddress } from '../models/types';
 
 interface DbOrder {
@@ -129,29 +130,33 @@ export class OrderSupabaseService {
   }
 
   async getArchivedOrders(dateFrom?: string): Promise<Order[]> {
-    const from = dateFrom
-      ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-    const { data, error } = await supabase
-      .from('orders_history')
-      .select('*')
-      .gte('archived_at', from)
-      .order('archived_at', { ascending: false })
-      .limit(500);
-    if (error) throw error;
-    return (data as DbOrder[]).map(dbOrderToOrder);
+    return cachedQuery(`orders-archived:${dateFrom ?? 'recent'}`, async () => {
+      const from = dateFrom
+        ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const { data, error } = await supabase
+        .from('orders_history')
+        .select('*')
+        .gte('archived_at', from)
+        .order('archived_at', { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      return (data as DbOrder[]).map(dbOrderToOrder);
+    });
   }
 
   async getArchivedOrdersForDate(date: string): Promise<Order[]> {
-    const start = `${date}T00:00:00.000Z`;
-    const end   = `${date}T23:59:59.999Z`;
-    const { data, error } = await supabase
-      .from('orders_history')
-      .select('*')
-      .gte('archived_at', start)
-      .lte('archived_at', end)
-      .order('archived_at', { ascending: false });
-    if (error) throw error;
-    return (data as DbOrder[]).map(dbOrderToOrder);
+    return cachedQuery(`orders-archived-day:${date}`, async () => {
+      const start = `${date}T00:00:00.000Z`;
+      const end   = `${date}T23:59:59.999Z`;
+      const { data, error } = await supabase
+        .from('orders_history')
+        .select('*')
+        .gte('archived_at', start)
+        .lte('archived_at', end)
+        .order('archived_at', { ascending: false });
+      if (error) throw error;
+      return (data as DbOrder[]).map(dbOrderToOrder);
+    });
   }
 
   // ─── Flujo de cliente público (Pago Móvil) ──────────────────
@@ -209,13 +214,15 @@ export class OrderSupabaseService {
   }
 
   async getMyArchivedOrders(userId: string): Promise<Order[]> {
-    const { data, error } = await supabase
-      .from('orders_history')
-      .select('*')
-      .eq('customer_user_id', userId)
-      .order('archived_at', { ascending: false })
-      .limit(100);
-    if (error) throw error;
-    return (data as DbOrder[]).map(dbOrderToOrder);
+    return cachedQuery('orders-archived-mine', async () => {
+      const { data, error } = await supabase
+        .from('orders_history')
+        .select('*')
+        .eq('customer_user_id', userId)
+        .order('archived_at', { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return (data as DbOrder[]).map(dbOrderToOrder);
+    });
   }
 }

@@ -1,13 +1,12 @@
-import { Injectable } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
+import { Injectable, NgZone } from '@angular/core';
+import { Observable } from 'rxjs';
+import { online$ } from '../offline/network-state';
 
-/** Si el equipo tiene red, según el navegador (eventos online/offline). */
+/** Si hay conexión real con el servidor, para mostrarlo en pantalla. */
 @Injectable({ providedIn: 'root' })
 export class NetworkService {
-  readonly online$ = new BehaviorSubject<boolean>(navigator.onLine);
+  // network-state corre fuera de Angular: se vuelve a la zona para que la pantalla se actualice.
+  readonly online$ = new Observable<boolean>(s => online$.subscribe(on => this.zone.run(() => s.next(on))));
 
-  constructor() {
-    window.addEventListener('online', () => this.online$.next(true));
-    window.addEventListener('offline', () => this.online$.next(false));
-  }
+  constructor(private zone: NgZone) {}
 }
