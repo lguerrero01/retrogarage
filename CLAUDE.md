@@ -128,6 +128,11 @@ Servicios en `src/app/services/`: `app.service` (carrito, pedidos, menú),
   `SupabaseRealtimeService` pinta lo pendiente encima de los datos del servidor.
   Al enviar tarde: si la mesa ya tenía cuenta, el pedido pasa a esa; si la cuenta
   se cerró, se rechaza y el aviso fijo lo muestra (reintentar o descartar).
+- **Inventario** (08b): entradas, mermas, compras y producción van por la cola con
+  la RPC `inventory_op`, que anota el id en `inventory_ops` para que reintentar no
+  mueva el stock dos veces; crear y editar ítems van como filas (editar manda solo
+  lo que cambió). Conteo, ajuste, borrar y deshacer merma exigen conexión: fijan
+  el stock y enviados tarde lo dejarían mal.
 - **Cobrar una mesa** es la RPC `settle_session` (08a), todo o nada: guarda el
   cobro, archiva los pedidos y cierra la cuenta. El id lo pone la app (reintentar
   no cobra dos veces); rechaza si otro equipo ya cobró y deja la cuenta abierta si
@@ -180,7 +185,7 @@ Migraciones en `supabase/migrations/`, numeradas por fase del plan POS:
 costo/rendimiento, compras, merma, packaging, deshacer merma, sub-recetas, variantes con stock, conteo físico) · `03a/b/d` (tasa, pagos, IVA) ·
 `04, 04a-e` (delivery) · `05a-f` (caja, fiado, reportes X/Z, cuentas, corregir/reabrir caja, editar/anular fiado) ·
 `07a` (roles vía `admin_list_users`/`admin_set_role` + trigger de auditoría) ·
-`07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes) · `08a` (cobrar mesa en un paso, equipo de caja).
+`07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes) · `08a` (cobrar mesa en un paso, equipo de caja) · `08b` (inventario sin internet).
 
 Tablas: `profiles`, `products`, `orders`, `orders_history`, `restaurant_tables`,
 `table_sessions`, `payments`, `customer_addresses`, `audit_log`,
@@ -195,7 +200,7 @@ RPCs (`security definer`): `submit_customer_order`, `submit_payment_proof`,
 `update_cash_register_base`, `reopen_cash_register`,
 `charge_to_account`, `register_credit_payment`, `reverse_credit_transaction`,
 `delete_credit_customer`, `account_move`,
-`account_transfer`, `settle_session`, `user_role`, `get_my_role`, `is_store_open`.
+`account_transfer`, `settle_session`, `inventory_op`, `user_role`, `get_my_role`, `is_store_open`.
 
 ⚠️ **El esquema está versionado solo a medias.** `supabase/schema.sql` quedó
 congelado en mayo y las migraciones posteriores solo hacen `ALTER TABLE`:

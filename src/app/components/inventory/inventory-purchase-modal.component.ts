@@ -100,7 +100,7 @@ export class InventoryPurchaseModalComponent {
   quantity: number | null = null;
   totalAmount: number | null = null;
   currency: 'usd' | 'bs' = 'usd';
-  saving = false;
+  @Input() saving = false;
 
   constructor(public currencyService: CurrencyService) {}
 
@@ -128,7 +128,6 @@ export class InventoryPurchaseModalComponent {
 
   submit(): void {
     if (!this.valid || this.saving) return;
-    this.saving = true;
     this.submitPurchase.emit({
       supplier: this.supplier.trim(),
       quantity: Number(this.quantity),

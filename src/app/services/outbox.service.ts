@@ -8,7 +8,7 @@ import { AuthService } from './auth.service';
 import { NetworkService } from './network.service';
 import { ToastService } from './toast.service';
 
-type OutboxTable = 'orders' | 'table_sessions' | 'restaurant_tables';
+type OutboxTable = 'orders' | 'table_sessions' | 'restaurant_tables' | 'inventory_items';
 type Row = Record<string, unknown> & { id: string };
 
 /** Un cambio en una fila: insertar (con el id puesto por la app), cambiar campos o quitarla de pantalla. */
@@ -20,6 +20,8 @@ export interface RowWrite {
   timeColumn?: string;
   /** update: solo si la fila sigue en uno de estos estados (otro equipo pudo avanzarla). */
   fromStatus?: string[];
+  /** update: cuánto sumar al stock de la fila (negativo = restar). Solo en pantalla: el stock lo calcula el servidor. */
+  addQuantity?: number;
 }
 
 /** Cobro de una mesa: una función del servidor que hace todo o nada. Reintentar no cobra dos veces. */
@@ -30,9 +32,16 @@ export interface SettleWrite {
   effects: RowWrite[];
 }
 
-/** Lo que se envía. Borrar filas nunca se envía suelto: solo es el efecto de un cobro. */
-export type OutboxWrite = (RowWrite & { type: 'insert' | 'update' }) | SettleWrite;
+/** Entrada, merma, compra o producción (RPC inventory_op). Reintentar no mueve el stock dos veces. */
+export interface InventoryWrite {
+  type: 'inventory';
+  args: { p_id: string; p_kind: 'movement' | 'purchase' | 'production'; p_args: Record<string, unknown> };
+  /** Lo que cambia en pantalla mientras se envía. */
+  effects: RowWrite[];
+}
 
+/** Lo que se envía. Borrar filas nunca se envía suelto: solo es el efecto de un cobro. */
+export type OutboxWrite = (RowWrite & { type: 'insert' | 'update' }) | SettleWrite | InventoryWrite;
 
 /** Lo que hizo la persona: uno o varios guardados que van juntos y en orden. */
 export interface OutboxOp {
@@ -214,8 +223,13 @@ export class OutboxService {
 
   /** Envía y devuelve los cambios de filas que produjo. */
   private async send(op: OutboxOp, write: OutboxWrite): Promise<RowWrite[]> {
+    const p_at = op.late ? new Date(op.at).toISOString() : null;
+    if (write.type === 'inventory') {
+      // El servidor devuelve cómo quedó cada insumo: eso reemplaza lo calculado en pantalla.
+      const rows = await ok(supabase.rpc('inventory_op', { ...write.args, p_at })) as Row[];
+      return rows.map(row => ({ table: 'inventory_items', type: 'update', row }));
+    }
     if (write.type === 'settle') {
-      const p_at = op.late ? new Date(op.at).toISOString() : null;
       const { closed } = await ok(supabase.rpc('settle_session', { ...write.args, p_at })) as { closed: boolean };
       // Si entraron pedidos que no se vieron, la cuenta y la mesa siguen abiertas.
       return closed ? write.effects : write.effects.filter(e => e.table === 'orders');
@@ -305,7 +319,7 @@ export class OutboxService {
 }
 
 /** Los cambios de filas que produce una acción. */
-export const effectsOf = (op: OutboxOp): RowWrite[] => op.writes.flatMap(w => w.type === 'settle' ? w.effects : [w]);
+export const effectsOf = (op: OutboxOp): RowWrite[] => op.writes.flatMap(w => 'effects' in w ? w.effects : [w]);
 
 /** La acción toca esta fila, o una que cuelga de ella (los pedidos de una cuenta). */
 const touches = (op: OutboxOp, id: string) => effectsOf(op).some(w => w.row.id === id || w.row['session_id'] === id);
@@ -317,14 +331,15 @@ function withTime(write: RowWrite, at: number): Row {
 
 /** Aplica un guardado sobre las filas, igual que lo haría el servidor. */
 export function applyWrite<T extends { id: string }>(rows: T[], write: RowWrite, at: number): T[] {
-  const { row, type, fromStatus } = write;
+  const { row, type, fromStatus, addQuantity } = write;
   if (type === 'insert') {
     return rows.some(r => r.id === row.id) ? rows : [...rows, withTime(write, at) as unknown as T];
   }
   if (type === 'delete') return rows.filter(r => r.id !== row.id);
   return rows.map(r => {
-    const status = (r as { status?: string }).status ?? '';
-    return r.id === row.id && (!fromStatus || fromStatus.includes(status)) ? { ...r, ...row } : r;
+    const { status = '', quantity } = r as { status?: string; quantity?: number };
+    if (r.id !== row.id || (fromStatus && !fromStatus.includes(status))) return r;
+    return { ...r, ...row, ...(addQuantity ? { quantity: Number(quantity ?? 0) + addQuantity } : {}) };
   });
 }
 

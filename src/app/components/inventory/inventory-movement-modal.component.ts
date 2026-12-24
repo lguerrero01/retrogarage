@@ -112,7 +112,7 @@ export class InventoryMovementModalComponent {
   quantity: number | null = null;
   reason = '';
   responsible = '';
-  saving = false;
+  @Input() saving = false;
 
   readonly mermaReasons = ['Se quemó', 'Se venció', 'Dañado', 'Conteo físico'];
   readonly quickSteps = [1, 5, 10];
@@ -142,7 +142,6 @@ export class InventoryMovementModalComponent {
 
   submit(): void {
     if (!this.valid || this.saving) return;
-    this.saving = true;
     this.submitMovement.emit({
       type: this.type,
       quantity: Number(this.quantity),

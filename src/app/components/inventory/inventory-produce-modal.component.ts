@@ -78,7 +78,7 @@ export class InventoryProduceModalComponent implements OnInit {
   AlertTriangle = AlertTriangle;
 
   quantity: number | null = null;
-  saving = false;
+  @Input() saving = false;
 
   consumption: Consumption[] = [];
   short = false;
@@ -108,7 +108,6 @@ export class InventoryProduceModalComponent implements OnInit {
 
   submit(): void {
     if (!this.valid || this.saving) return;
-    this.saving = true;
     this.produce.emit(Number(this.quantity));
   }
 }

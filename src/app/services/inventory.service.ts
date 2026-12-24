@@ -2,9 +2,10 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { supabase } from '../config/supabase.client';
 import { cachedQuery } from '../offline/cached-query';
-import { InventoryItem, InventoryMovement, InventoryMovementType, RecipeIngredient, StockCountChange } from '../models/types';
+import { InventoryItem, InventoryMovement, InventoryMovementType, RecipeIngredient, StockCountChange, grossQty } from '../models/types';
 import { SupabaseRealtimeService } from './supabase-realtime.service';
 import { AuthService } from './auth.service';
+import { InventoryWrite, OutboxService, RowWrite } from './outbox.service';
 
 interface DbItem {
   id: string;
@@ -81,6 +82,10 @@ function toMovement(r: DbMovement): InventoryMovement {
   };
 }
 
+/** Suma (o resta) stock en pantalla mientras el servidor confirma. */
+const stockEffect = (id: string, addQuantity: number): RowWrite =>
+  ({ table: 'inventory_items', type: 'update', row: { id }, addQuantity });
+
 @Injectable({ providedIn: 'root' })
 export class InventoryService {
   private itemsSubject = new BehaviorSubject<InventoryItem[]>([]);
@@ -93,7 +98,8 @@ export class InventoryService {
 
   constructor(
     private realtime: SupabaseRealtimeService,
-    private auth: AuthService
+    private auth: AuthService,
+    private outbox: OutboxService
   ) {}
 
   /** Suscripción realtime perezosa (solo cuando se entra a Inventario). */
@@ -107,14 +113,22 @@ export class InventoryService {
     });
   }
 
-  async createItem(item: Omit<InventoryItem, 'id'>): Promise<void> {
-    const { error } = await supabase.from('inventory_items').insert(toItemRow(item));
-    if (error) throw error;
+  /** Pasa por la cola de envíos, igual que editar, mover, comprar y producir: si se corta internet queda pendiente. */
+  createItem(item: Omit<InventoryItem, 'id'>) {
+    return this.outbox.submit(`Ítem nuevo · ${item.name}`, [{
+      table: 'inventory_items', type: 'insert', row: { id: crypto.randomUUID(), ...toItemRow(item) }, timeColumn: 'created_at'
+    }]);
   }
 
-  async updateItem(id: string, changes: Partial<InventoryItem>): Promise<void> {
-    const { error } = await supabase.from('inventory_items').update(toItemRow(changes)).eq('id', id);
-    if (error) throw error;
+  /** Manda solo lo que cambió: enviado tarde, no pisa el costo que dejó una compra. */
+  async updateItem(item: InventoryItem, changes: Partial<InventoryItem>) {
+    const before = toItemRow(item);
+    const changed = Object.entries(toItemRow(changes))
+      .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k as keyof DbItem]));
+    if (!changed.length) return 'sent';
+    return this.outbox.submit(`Editar · ${item.name}`, [{
+      table: 'inventory_items', type: 'update', row: { id: item.id, ...Object.fromEntries(changed) }
+    }]);
   }
 
   async deleteItem(id: string): Promise<void> {
@@ -122,55 +136,62 @@ export class InventoryService {
     if (error) throw error;
   }
 
-  /** Registra un movimiento; un trigger en Postgres ajusta la cantidad del ítem. */
-  async addMovement(
-    itemId: string,
-    type: InventoryMovementType,
-    quantity: number,
-    reason: string,
-    responsible = '',
-    reversalOf: string | null = null
-  ): Promise<void> {
-    const uid = this.auth.getCurrentUser()?.id ?? null;
-    const { error } = await supabase
-      .from('inventory_movements')
-      .insert({ item_id: itemId, type, quantity, reason, responsible, created_by: uid, ...(reversalOf ? { reversal_of: reversalOf } : {}) });
-    if (error) throw error;
+  /** Entrada o merma; un trigger en Postgres ajusta la cantidad del ítem. */
+  addMovement(item: InventoryItem, type: 'entrada' | 'salida', quantity: number, reason: string, responsible = '') {
+    return this.submitOp(`${type === 'entrada' ? 'Entrada' : 'Merma'} · ${item.name}`, 'movement',
+      { item_id: item.id, type, quantity, reason, responsible },
+      [stockEffect(item.id, type === 'entrada' ? quantity : -quantity)]);
   }
 
   /**
    * Deshace una merma cargada por error: entra la misma cantidad enlazada a
    * la original (una sola vez, lo asegura la base) y queda en auditoría.
+   * Exige conexión: no pasa por la cola.
    */
-  reverseMerma(m: InventoryMovement): Promise<void> {
-    return this.addMovement(m.itemId, 'entrada', m.quantity, `Deshace merma: ${m.reason || 'sin motivo'}`, '', m.id);
+  async reverseMerma(m: InventoryMovement): Promise<void> {
+    await this.insertMovement({
+      item_id: m.itemId, type: 'entrada', quantity: m.quantity, reason: `Deshace merma: ${m.reason || 'sin motivo'}`, reversal_of: m.id
+    });
   }
 
-  /** Registra una compra (actualiza costo promedio + ingresa mercancía) vía RPC. */
-  async registerPurchase(
-    itemId: string,
+  /** Fija el stock en una cantidad. Exige conexión: enviado tarde pisaría lo que se vendió mientras tanto. */
+  async setStock(item: InventoryItem, quantity: number, reason: string): Promise<void> {
+    await this.insertMovement({ item_id: item.id, type: 'ajuste', quantity, reason });
+  }
+
+  private async insertMovement(row: Partial<DbMovement>): Promise<void> {
+    const { error } = await supabase.from('inventory_movements')
+      .insert({ ...row, created_by: this.auth.getCurrentUser()?.id ?? null });
+    if (error) throw error;
+  }
+
+  /** Registra una compra: actualiza costo promedio e ingresa mercancía. */
+  registerPurchase(
+    item: InventoryItem,
     supplier: string,
     quantity: number,
     unitCostUsd: number,
     currency: 'usd' | 'bs',
     origAmount: number
-  ): Promise<void> {
-    const { error } = await supabase.rpc('register_purchase', {
-      p_item_id: itemId,
-      p_supplier: supplier,
-      p_quantity: quantity,
-      p_unit_cost_usd: unitCostUsd,
-      p_currency: currency,
-      p_orig_amount: origAmount
-    });
-    if (error) throw error;
+  ) {
+    return this.submitOp(`Compra · ${item.name}`, 'purchase',
+      { item_id: item.id, supplier, quantity, unit_cost_usd: unitCostUsd, currency, orig_amount: origAmount },
+      [stockEffect(item.id, quantity)]);
   }
 
-  /** Produce un lote de una preparación vía RPC: descuenta ingredientes, suma stock y devuelve el costo unitario. */
-  async produceBatch(itemId: string, quantity: number): Promise<number> {
-    const { data, error } = await supabase.rpc('produce_batch', { p_item_id: itemId, p_quantity: quantity });
-    if (error) throw error;
-    return Number(data ?? 0);
+  /** Produce un lote de una preparación: descuenta ingredientes y suma stock. */
+  produceBatch(item: InventoryItem, quantity: number) {
+    const byId = new Map(this.itemsSubject.value.map(i => [i.id, i]));
+    const lots = quantity / (item.batchYield || 1);
+    const used = (item.recipe ?? [])
+      .filter(r => r.itemId !== item.id)
+      .map(r => stockEffect(r.itemId, -grossQty(r.qty * lots, byId.get(r.itemId))));
+    return this.submitOp(`Producción · ${item.name}`, 'production',
+      { item_id: item.id, quantity }, [...used, stockEffect(item.id, quantity)]);
+  }
+
+  private submitOp(label: string, p_kind: InventoryWrite['args']['p_kind'], p_args: Record<string, unknown>, effects: RowWrite[]) {
+    return this.outbox.submit(label, [{ type: 'inventory', args: { p_id: crypto.randomUUID(), p_kind, p_args }, effects }]);
   }
 
   /** Conteo físico: fija el stock de cada insumo contado, todo o nada. Devuelve los que cambiaron. */

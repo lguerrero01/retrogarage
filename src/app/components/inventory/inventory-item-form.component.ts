@@ -154,7 +154,7 @@ export class InventoryItemFormComponent implements OnInit {
   Plus = Plus;
   Trash2 = Trash2;
   ChefHat = ChefHat;
-  saving = false;
+  @Input() saving = false;
 
   isPrep = false;
   recipe: RecipeIngredient[] = [];
@@ -207,7 +207,6 @@ export class InventoryItemFormComponent implements OnInit {
   submit(): void {
     if (!this.canSave) return;
     const recipe = this.isPrep ? cleanRecipe(this.recipe) : [];
-    this.saving = true;
     const payload: Partial<InventoryItem> = {
       name: this.model.name.trim(),
       category: (this.model.category || '').trim(),

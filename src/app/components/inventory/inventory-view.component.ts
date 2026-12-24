@@ -3,10 +3,11 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { LucideAngularModule, Plus, Search, Boxes, AlertTriangle, History, PackageX, List, LayoutGrid, ClipboardCheck } from 'lucide-angular';
-import { InventoryItem, InventoryMovementType, StockCountChange, StockStatus, byName, stockStatus } from '../../models/types';
+import { InventoryItem, InventoryMovementType, StockCountChange, StockStatus, byName, prepUnitCost, stockStatus } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
 import { CurrencyService } from '../../services/currency.service';
 import { AuthService } from '../../services/auth.service';
+import { OutboxService } from '../../services/outbox.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { InventoryItemCardComponent } from './inventory-item-card.component';
@@ -150,27 +151,27 @@ function savedView(): InventoryViewMode {
     </div>
 
     <!-- Modales -->
-    <app-inventory-item-form *ngIf="showForm"
+    <app-inventory-item-form [saving]="saving" *ngIf="showForm"
       [item]="editing"
       [items]="items"
       (save)="saveItem($event)"
       (close)="showForm = false">
     </app-inventory-item-form>
 
-    <app-inventory-movement-modal *ngIf="movementItem"
+    <app-inventory-movement-modal [saving]="saving" *ngIf="movementItem"
       [item]="movementItem"
       [initialType]="movementType"
       (submitMovement)="saveMovement($event)"
       (close)="movementItem = null">
     </app-inventory-movement-modal>
 
-    <app-inventory-purchase-modal *ngIf="purchaseItem"
+    <app-inventory-purchase-modal [saving]="saving" *ngIf="purchaseItem"
       [item]="purchaseItem"
       (submitPurchase)="savePurchase($event)"
       (close)="purchaseItem = null">
     </app-inventory-purchase-modal>
 
-    <app-inventory-produce-modal *ngIf="produceItem"
+    <app-inventory-produce-modal [saving]="saving" *ngIf="produceItem"
       [item]="produceItem"
       [items]="items"
       (produce)="saveProduction($event)"
@@ -223,12 +224,15 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
 
   private subs: Subscription[] = [];
 
+  saving = false;
+
   constructor(
     private inventory: InventoryService,
     private auth: AuthService,
     private toast: ToastService,
     private confirm: ConfirmDialogService,
-    private currency: CurrencyService
+    private currency: CurrencyService,
+    private outbox: OutboxService
   ) {}
 
   ngOnInit(): void {
@@ -285,19 +289,31 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     this.showForm = true;
   }
 
-  async saveItem(payload: Partial<InventoryItem>): Promise<void> {
+  /** Guarda y avisa: si se cortó internet, dice que quedó en el equipo. false = no se guardó. */
+  private async save(action: () => Promise<string | void>, success: string, failure: string): Promise<boolean> {
+    if (this.saving) return false;
+    this.saving = true;
     try {
-      if (this.editing) {
-        await this.inventory.updateItem(this.editing.id, payload);
-        this.toast.success('Ítem actualizado');
+      if (await action() === 'queued') {
+        this.toast.warning('Guardado en este equipo. Se enviará al volver la conexión: no lo cargues de nuevo.', 6000);
       } else {
-        await this.inventory.createItem(payload as Omit<InventoryItem, 'id'>);
-        this.toast.success('Ítem creado');
+        this.toast.success(success);
       }
-      this.showForm = false;
+      return true;
     } catch (e: any) {
-      this.toast.error(e?.message ?? 'No se pudo guardar');
+      this.toast.error(e?.message ?? failure);
+      return false;
+    } finally {
+      this.saving = false;
     }
+  }
+
+  async saveItem(payload: Partial<InventoryItem>): Promise<void> {
+    const item = this.editing;
+    const saved = await this.save(
+      () => item ? this.inventory.updateItem(item, payload) : this.inventory.createItem(payload as Omit<InventoryItem, 'id'>),
+      item ? 'Ítem actualizado' : 'Ítem creado', 'No se pudo guardar');
+    if (saved) this.showForm = false;
   }
 
   openMovement(item: InventoryItem, type: 'entrada' | 'salida'): void {
@@ -306,39 +322,34 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   }
 
   async saveMovement(ev: { type: InventoryMovementType; quantity: number; reason: string; responsible: string }): Promise<void> {
-    if (!this.movementItem) return;
-    try {
-      await this.inventory.addMovement(this.movementItem.id, ev.type, ev.quantity, ev.reason, ev.responsible);
-      this.toast.success('Movimiento registrado');
-      this.movementItem = null;
-    } catch (e: any) {
-      this.toast.error(e?.message ?? 'No se pudo registrar');
-    }
+    const item = this.movementItem;
+    const { type, quantity, reason, responsible } = ev;
+    if (!item || (type === 'ajuste' && this.outbox.blocked(item.id))) return;
+    const saved = await this.save(
+      () => type === 'ajuste'
+        ? this.inventory.setStock(item, quantity, reason)
+        : this.inventory.addMovement(item, type, quantity, reason, responsible),
+      'Movimiento registrado', 'No se pudo registrar');
+    if (saved) this.movementItem = null;
   }
 
   async savePurchase(ev: { supplier: string; quantity: number; unitCostUsd: number; currency: 'usd' | 'bs'; origAmount: number }): Promise<void> {
-    if (!this.purchaseItem) return;
-    try {
-      await this.inventory.registerPurchase(
-        this.purchaseItem.id, ev.supplier, ev.quantity, ev.unitCostUsd, ev.currency, ev.origAmount
-      );
-      this.toast.success('Compra registrada · costo promedio actualizado');
-      this.purchaseItem = null;
-    } catch (e: any) {
-      this.toast.error(e?.message ?? 'No se pudo registrar la compra');
-    }
+    const item = this.purchaseItem;
+    if (!item) return;
+    const saved = await this.save(
+      () => this.inventory.registerPurchase(item, ev.supplier, ev.quantity, ev.unitCostUsd, ev.currency, ev.origAmount),
+      'Compra registrada · costo promedio actualizado', 'No se pudo registrar la compra');
+    if (saved) this.purchaseItem = null;
   }
 
   async saveProduction(quantity: number): Promise<void> {
     const item = this.produceItem;
     if (!item) return;
-    try {
-      const cost = await this.inventory.produceBatch(item.id, quantity);
-      this.toast.success(`Producido: ${quantity} ${item.unit} de ${item.name} · $${cost.toFixed(2)}/${item.unit}`);
-      this.produceItem = null;
-    } catch (e: any) {
-      this.toast.error(e?.message ?? 'No se pudo producir');
-    }
+    const cost = prepUnitCost(item.recipe, item.batchYield, new Map(this.items.map(i => [i.id, i])));
+    const saved = await this.save(
+      () => this.inventory.produceBatch(item, quantity),
+      `Producido: ${quantity} ${item.unit} de ${item.name} · $${cost.toFixed(2)}/${item.unit}`, 'No se pudo producir');
+    if (saved) this.produceItem = null;
   }
 
   onCountDone(changes: StockCountChange[]): void {
@@ -354,6 +365,7 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   }
 
   async confirmDelete(item: InventoryItem): Promise<void> {
+    if (this.outbox.blocked(item.id)) return;
     const ok = await this.confirm.confirm({
       title: 'Eliminar ítem',
       message: `¿Eliminar "${item.name}" del inventario? Esta acción no se puede deshacer.`,

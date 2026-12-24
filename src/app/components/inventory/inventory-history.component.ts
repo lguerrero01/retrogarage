@@ -5,6 +5,7 @@ import { LucideAngularModule, X, Plus, Minus, Edit, Undo2 } from 'lucide-angular
 import { InventoryItem, InventoryMovement, InventoryMovementType } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
+import { OutboxService } from '../../services/outbox.service';
 import { ToastService } from '../../services/toast.service';
 
 /** Las salidas de una venta o de una producción las escribe la base, no son mermas. */
@@ -98,7 +99,8 @@ export class InventoryHistoryComponent implements OnInit {
   constructor(
     private inventory: InventoryService,
     private confirmDialog: ConfirmDialogService,
-    private toast: ToastService
+    private toast: ToastService,
+    private outbox: OutboxService
   ) {}
 
   ngOnInit(): void {
@@ -132,6 +134,7 @@ export class InventoryHistoryComponent implements OnInit {
   }
 
   async reverse(m: InventoryMovement): Promise<void> {
+    if (this.outbox.blocked(m.itemId)) return;
     const ok = await this.confirmDialog.confirm({
       title: 'Deshacer merma',
       message: `Vuelven ${m.quantity} al stock (${m.reason || 'sin motivo'}). Queda registrado en auditoría.`,

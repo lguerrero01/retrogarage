@@ -93,7 +93,9 @@ export const HELP_GROUPS: HelpGroup[] = [
         'Si una merma se cargó por error, en "Historial" toca "Deshacer": el stock vuelve y queda en auditoría.',
       ],
       tips: ['Las recetas se cargan en Admin, al editar cada producto. Con ellas ves costo y margen.',
-        'Una preparación se usa en la receta de un producto como cualquier otro insumo.'] },
+        'Una preparación se usa en la receta de un producto como cualquier otro insumo.',
+        'Si se corta internet puedes seguir cargando entradas, mermas, compras, lotes e ítems: se guardan en el equipo y salen solos al volver. No los cargues de nuevo.',
+        'Conteo, ajuste, eliminar y deshacer una merma necesitan internet. Si se corta durante un conteo, deja la ventana abierta y aplícalo cuando vuelva.'] },
   ] },
   { id: 'caja', label: 'Caja', topics: [
     { id: 'caja', title: 'Caja', route: '/caja', roles: ['admin', 'cashier'],

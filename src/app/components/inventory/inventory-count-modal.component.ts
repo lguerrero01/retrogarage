@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X, Search, ClipboardCheck } from 'lucide-angular';
 import { InventoryItem, StockCountChange, byName } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
+import { OutboxService } from '../../services/outbox.service';
 
 interface CountLine { item: InventoryItem; counted: number; diff: number; }
 
@@ -129,7 +130,7 @@ export class InventoryCountModalComponent {
   /** Lo contado por insumo; sin entrada = no se contó. */
   counted: Record<string, number> = {};
 
-  constructor(private inventory: InventoryService) {}
+  constructor(private inventory: InventoryService, private outbox: OutboxService) {}
 
   /** Insumos agrupados por categoría y ordenados, filtrados por la búsqueda. */
   get groups(): { category: string; items: InventoryItem[] }[] {
@@ -170,7 +171,12 @@ export class InventoryCountModalComponent {
   }
 
   async apply(): Promise<void> {
-    if (this.saving) return;
+    // El conteo fija el stock: enviado tarde, o antes que un pedido en espera, lo dejaría mal.
+    if (this.saving || this.outbox.blocked(undefined, 'Sin internet: no cierres esta ventana y aplica el conteo cuando vuelva')) return;
+    if (this.outbox.hasUnsent) {
+      this.error = 'Hay cambios sin enviar en este equipo. Espera a que se envíen y aplica de nuevo.';
+      return;
+    }
     this.saving = true;
     this.error = '';
     try {
