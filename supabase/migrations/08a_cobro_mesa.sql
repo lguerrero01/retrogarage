@@ -8,7 +8,8 @@
 --  · el id del cobro lo pone la app: reintentar no cobra dos veces;
 --  · si otro equipo ya cobró la mesa, se rechaza;
 --  · si entraron pedidos que quien cobró no vio, la cuenta sigue abierta con ellos;
---  · el cajero puede cobrar (por RLS no puede insertar en payments).
+--  · el cajero puede cobrar (por RLS no puede insertar en payments);
+--  · a fiado, la deuda del cliente se carga en el mismo paso: si algo falla, no queda.
 -- ============================================================
 
 create or replace function public.settle_session(
@@ -23,7 +24,8 @@ declare
   v_role text; v_name text;
   v_session record;
   v_ids uuid[];
-  v_found int; v_sum numeric; v_subtotal numeric; v_discount numeric; v_tip numeric;
+  v_found int; v_sum numeric; v_subtotal numeric; v_discount numeric; v_tip numeric; v_total numeric;
+  v_methods jsonb := coalesce(p_payment->'methods', '[]'::jsonb);
   v_at timestamptz := least(coalesce(p_at, now()), now());
   v_closed boolean;
 begin
@@ -62,6 +64,14 @@ begin
 
   v_discount := round(coalesce((p_payment->>'discount')::numeric, 0), 2);
   v_tip      := round(coalesce((p_payment->>'tip')::numeric, 0), 2);
+  v_total    := v_subtotal - v_discount + v_tip;
+
+  -- Fiado: todo el total va a la cuenta del cliente (valida rol, cliente y límite).
+  if v_methods @> '[{"method":"credit"}]' then
+    if jsonb_array_length(v_methods) <> 1 then raise exception 'El fiado no se combina con otros pagos'; end if;
+    perform public.charge_to_account((v_methods->0->>'customerId')::uuid, v_total,
+                                     coalesce(p_payment->>'table_label', '') || ' · fiado', p_session_id);
+  end if;
 
   -- Si el turno de esa hora ya se cerró, el cobro cuenta ahora: un cierre hecho no cambia.
   if exists (select 1 from public.cash_registers where status = 'closed' and v_at between opened_at and closed_at)
@@ -73,8 +83,8 @@ begin
                                discount_reason, tip, total, exchange_rate, methods, created_at)
   values (p_id, p_session_id, coalesce(p_payment->>'table_label', ''), v_uid, coalesce(v_name, ''),
           v_subtotal, v_discount, coalesce(p_payment->>'discount_reason', ''), v_tip,
-          v_subtotal - v_discount + v_tip, coalesce((p_payment->>'exchange_rate')::numeric, 0),
-          coalesce(p_payment->'methods', '[]'::jsonb), v_at);
+          v_total, coalesce((p_payment->>'exchange_rate')::numeric, 0),
+          v_methods, v_at);
 
   insert into public.orders_history (id, waiter_id, table_number, items, total, status, customer_preferences,
          created_at, archived_at, order_type, customer_user_id, delivery_address, delivery_fee,

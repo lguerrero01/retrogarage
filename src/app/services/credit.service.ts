@@ -78,14 +78,6 @@ export class CreditService {
     if (error) throw error;
   }
 
-  /** Carga a la cuenta (fiado). */
-  async charge(customerId: string, amount: number, note: string, sessionId: string | null): Promise<void> {
-    const { error } = await supabase.rpc('charge_to_account', {
-      p_customer_id: customerId, p_amount: amount, p_note: note, p_session_id: sessionId
-    });
-    if (error) throw error;
-  }
-
   /** Abono del cliente. */
   async pay(customerId: string, amount: number, note: string): Promise<void> {
     const { error } = await supabase.rpc('register_credit_payment', {

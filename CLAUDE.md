@@ -93,8 +93,8 @@ UI (p. ej. el contexto de mesa activa en `SessionService`).
 mantiene un caché por tabla aplicando los eventos `postgres_changes`
 (INSERT/UPDATE/DELETE). `connected$` alimenta el indicador de conexión.
 
-Servicios en `src/app/services/` (32): `app.service` (carrito, pedidos, menú),
-`order-supabase`, `product-supabase`, `table`, `session`, `payment`, `currency`,
+Servicios en `src/app/services/`: `app.service` (carrito, pedidos, menú),
+`order-supabase`, `product-supabase`, `table`, `session`, `currency`,
 `inventory`, `cash-register`, `credit`, `business-account`, `audit`,
 `restaurant-config`, `customer`, `category`, `notification`, `toast`,
 `confirm-dialog`, `push-subscription`, `billing`, `kitchen-comanda`, `print`,
@@ -131,10 +131,11 @@ Servicios en `src/app/services/` (32): `app.service` (carrito, pedidos, menú),
 - **Cobrar una mesa** es la RPC `settle_session` (08a), todo o nada: guarda el
   cobro, archiva los pedidos y cierra la cuenta. El id lo pone la app (reintentar
   no cobra dos veces); rechaza si otro equipo ya cobró y deja la cuenta abierta si
-  entraron pedidos que no se vieron. Sin internet **solo** cobra el equipo de caja
-  (`restaurant_config.cash_device`, se elige en `/caja` como admin). La caja no se
-  cierra con envíos pendientes.
-- Lo que no pasa por la cola (fiar, cerrar sin cobrar, anular, mover, unir,
+  entraron pedidos que no se vieron. A fiado, la misma RPC carga
+  la deuda al `customerId` del pago `credit` y exige conexión. Sin internet **solo** cobra el
+  equipo de caja (`restaurant_config.cash_device`, se elige en `/caja` como
+  admin). La caja no se cierra con envíos pendientes.
+- Lo que no puede quedar en espera (fiar, cerrar sin cobrar, anular, mover, unir,
   completar) se frena con `outbox.blocked(id)`: exige conexión y nada pendiente
   en esa cuenta.
 

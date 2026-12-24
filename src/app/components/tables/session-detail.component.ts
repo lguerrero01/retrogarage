@@ -8,7 +8,6 @@ import { SessionService } from '../../services/session.service';
 import { TableService } from '../../services/table.service';
 import { AppService } from '../../services/app.service';
 import { CurrencyService } from '../../services/currency.service';
-import { PaymentService } from '../../services/payment.service';
 import { CreditService } from '../../services/credit.service';
 import { RestaurantConfigService } from '../../services/restaurant-config.service';
 import { OutboxService } from '../../services/outbox.service';
@@ -404,7 +403,6 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     private toast: ToastService,
     private confirm: ConfirmDialogService,
     public currency: CurrencyService,
-    private payments: PaymentService,
     private credit: CreditService,
     private receipts: ReceiptService,
     private templates: ReceiptTemplatesService,
@@ -424,23 +422,25 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
     if (this.outbox.blocked(this.sessionId)) return;
     if (!this.selectedCreditId) { this.toast.warning('Elige un cliente de crédito'); return; }
     if (this.discountReasonMissing()) return;
+    const { total } = this.amounts();
+    await this.charge(sess, 'Cobrado a la cuenta del cliente', [{
+      method: 'credit', customerId: this.selectedCreditId, amountUsd: total, amountBs: +this.currency.toBs(total).toFixed(2)
+    }]);
+  }
+
+  private async charge(sess: TableSession, successMessage: string, methods: PaymentEntry[]) {
     this.working = true;
     try {
-      const a = this.amounts();
-      const rate = this.currency.rate;
-      await this.credit.charge(this.selectedCreditId, a.total, `${this.tableLabel} · fiado`, sess.id);
-      await this.payments.record({
-        sessionId: sess.id, tableLabel: this.tableLabel, waiterName: '',
-        ...a,
-        exchangeRate: rate,
-        methods: [{ method: 'credit', amountUsd: a.total, amountBs: +(a.total * rate).toFixed(2) }]
-      });
-      await this.sessionService.closeSession(sess);
+      const result = await this.sessionService.settle(sess, this.rounds, {
+        tableLabel: this.tableLabel, ...this.amounts(), exchangeRate: this.currency.rate, methods
+      }, this.config.isCashDevice());
       this.showCobro = false;
-      this.toast.success('Cobrado a la cuenta · mesa cerrada');
+      if (result === 'sent') this.toast.success(successMessage);
+      else if (result === 'queued') this.toast.warning('Cobro guardado en este equipo. Se enviará al volver la conexión: no lo cobres en otro.', 8000);
+      else this.toast.warning('Se cortó la conexión y no se sabe si el cobro se guardó. Se confirmará al volver: no lo cobres de nuevo.', 8000);
       this.router.navigate(['/mesas']);
     } catch (e: any) {
-      this.toast.error(e?.message ?? 'No se pudo cobrar a la cuenta');
+      this.toast.error(e?.message ?? 'No se pudo registrar el cobro');
     } finally {
       this.working = false;
     }
@@ -580,34 +580,20 @@ export class SessionDetailComponent implements OnInit, OnDestroy {
   fillRemaining(key: PaymentMethod) {
     const def = this.methodDefs.find(m => m.key === key)!;
     const remUsd = this.remainingUsd;
-    this.payInput[key] = def.cur === 'usd' ? +remUsd.toFixed(2) : +(remUsd * this.currency.rate).toFixed(2);
+    this.payInput[key] = def.cur === 'usd' ? +remUsd.toFixed(2) : +(this.currency.toBs(remUsd)).toFixed(2);
   }
 
   async settle(sess: TableSession) {
     if (!this.canCharge() || this.discountReasonMissing()) return;
     if (!this.canSettle) { this.toast.warning('El monto pagado no cubre el total'); return; }
-    this.working = true;
-    try {
-      const methods: PaymentEntry[] = this.methodDefs
-        .filter(m => (Number(this.payInput[m.key]) || 0) > 0)
-        .map(m => {
-          const raw = Number(this.payInput[m.key]) || 0;
-          const usd = this.methodUsd(m.key);
-          return { method: m.key, amountUsd: +usd.toFixed(2), amountBs: +(m.cur === 'bs' ? raw : usd * this.currency.rate).toFixed(2) };
-        });
-      const result = await this.sessionService.settle(sess, this.rounds, {
-        tableLabel: this.tableLabel, ...this.amounts(), exchangeRate: this.currency.rate, methods
-      }, this.config.isCashDevice());
-      this.showCobro = false;
-      if (result === 'sent') this.toast.success('Cobro registrado');
-      else if (result === 'queued') this.toast.warning('Cobro guardado en este equipo. Se enviará al volver la conexión: no lo cobres en otro.', 8000);
-      else this.toast.warning('Se cortó la conexión y no se sabe si el cobro se guardó. Se confirmará al volver: no lo cobres de nuevo.', 8000);
-      this.router.navigate(['/mesas']);
-    } catch (e: any) {
-      this.toast.error(e?.message ?? 'No se pudo registrar el cobro');
-    } finally {
-      this.working = false;
-    }
+    const methods: PaymentEntry[] = this.methodDefs
+      .filter(m => (Number(this.payInput[m.key]) || 0) > 0)
+      .map(m => {
+        const raw = Number(this.payInput[m.key]) || 0;
+        const usd = this.methodUsd(m.key);
+        return { method: m.key, amountUsd: +usd.toFixed(2), amountBs: +(m.cur === 'bs' ? raw : this.currency.toBs(usd)).toFixed(2) };
+      });
+    await this.charge(sess, 'Cobro registrado', methods);
   }
 
   ngOnInit() {

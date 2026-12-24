@@ -326,13 +326,11 @@ export interface PaymentEntry {
   method: PaymentMethod;
   amountUsd: number;
   amountBs: number;
+  customerId?: string;   // solo 'credit': a quién se le carga la deuda
 }
 
 export interface Payment {
-  id?: string;
-  sessionId: string | null;
   tableLabel: string;
-  waiterName: string;
   subtotal: number;   // USD
   discount?: number;  // USD
   discountReason?: string;
@@ -340,7 +338,6 @@ export interface Payment {
   total: number;      // USD = subtotal - discount + tip
   exchangeRate: number;
   methods: PaymentEntry[];
-  createdAt?: string;
 }
 
 // ── Auditoría (Fase 1e) ─────────────────────────────────────

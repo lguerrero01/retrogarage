@@ -145,7 +145,7 @@ export class OutboxService {
   }
 
   /**
-   * Freno para lo que no pasa por la cola (fiar, anular, mover…): exige
+   * Freno para lo que no puede quedar en espera (fiar, anular, mover…): exige
    * conexión y nada sin enviar sobre esta fila. Si no se puede, avisa.
    */
   blocked(id?: string, offlineMessage = 'Sin internet: esto se puede hacer cuando vuelva la conexión'): boolean {
