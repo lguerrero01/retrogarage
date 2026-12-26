@@ -14,7 +14,7 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
 import { LandingConfigComponent } from '../landing-config/landing-config.component';
 import { supabase } from '../../config/supabase.client';
-import { MenuItem, ModifierGroup, ModifierOption, RecipeIngredient, InventoryItem, recipeCost, cleanRecipe } from '../../models/types';
+import { MenuItem, ModifierGroup, ModifierOption, RecipeIngredient, InventoryItem, recipeCost, cleanRecipe, itemLabel } from '../../models/types';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -90,6 +90,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
   ) {}
 
   inventoryItems: InventoryItem[] = [];
+  itemLabel = itemLabel;
 
   // Editor de empaque (delivery)
   showPackaging = false;
@@ -111,7 +112,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
 
   onPackagingItemChange(row: { itemId: string; itemName: string }) {
     const it = this.inventoryItems.find(x => x.id === row.itemId);
-    if (it) row.itemName = it.name;
+    if (it) row.itemName = itemLabel(it);
   }
 
   async savePackaging() {
@@ -415,7 +416,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
 
   onRecipeItemChange(ing: RecipeIngredient) {
     const it = this.inventoryItems.find(x => x.id === ing.itemId);
-    if (it) { ing.itemName = it.name; ing.unit = it.unit; }
+    if (it) { ing.itemName = itemLabel(it); ing.unit = it.unit; }
   }
 
   /** Costo estimado del producto según su receta. */

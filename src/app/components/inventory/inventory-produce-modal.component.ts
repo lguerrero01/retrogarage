@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X, ChefHat, AlertTriangle } from 'lucide-angular';
-import { InventoryItem, grossQty, prepUnitCost } from '../../models/types';
+import { InventoryItem, grossQty, prepUnitCost, itemLabel } from '../../models/types';
 
 interface Consumption { name: string; unit: string; gross: number; stock: number; }
 
@@ -18,7 +18,7 @@ interface Consumption { name: string; unit: string; gross: number; stock: number
         <div class="flex items-center justify-between px-5 py-4 bg-brand-purple text-white rounded-t-2xl">
           <div class="min-w-0">
             <h2 class="font-extrabold text-lg truncate">Producir lote</h2>
-            <p class="text-xs text-white/70 truncate">{{ item.name }} · {{ item.quantity }} {{ item.unit }} en stock</p>
+            <p class="text-xs text-white/70 truncate">{{ itemLabel(item) }} · {{ item.quantity }} {{ item.unit }} en stock</p>
           </div>
           <button (click)="close.emit()" class="p-1 hover:bg-white/15 rounded-lg press-effect">
             <lucide-icon [img]="X" class="h-5 w-5"></lucide-icon>
@@ -74,6 +74,7 @@ export class InventoryProduceModalComponent implements OnInit {
   @Output() close = new EventEmitter<void>();
 
   X = X;
+  itemLabel = itemLabel;
   ChefHat = ChefHat;
   AlertTriangle = AlertTriangle;
 
@@ -97,7 +98,7 @@ export class InventoryProduceModalComponent implements OnInit {
     const factor = (Number(this.quantity) || 0) / (this.item.batchYield || 1);
     this.consumption = (this.item.recipe ?? []).map(r => {
       const it = this.byId.get(r.itemId);
-      return { name: it?.name ?? r.itemName, unit: it?.unit ?? r.unit ?? '', gross: grossQty(r.qty * factor, it), stock: it?.quantity ?? 0 };
+      return { name: it ? itemLabel(it) : r.itemName, unit: it?.unit ?? r.unit ?? '', gross: grossQty(r.qty * factor, it), stock: it?.quantity ?? 0 };
     });
     this.short = this.consumption.some(c => c.gross > c.stock);
   }

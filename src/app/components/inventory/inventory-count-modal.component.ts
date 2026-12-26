@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X, Search, ClipboardCheck } from 'lucide-angular';
-import { InventoryItem, StockCountChange, byName } from '../../models/types';
+import { InventoryItem, StockCountChange, byName, groupKey, itemLabel, roundQty } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
 import { OutboxService } from '../../services/outbox.service';
 
@@ -87,7 +87,7 @@ interface CountLine { item: InventoryItem; counted: number; diff: number; }
               Todo lo contado coincide con el sistema. No hay nada que ajustar.
             </p>
             <div *ngFor="let l of lines" class="flex items-center gap-3 py-2 border-b border-gray-100 last:border-0 text-sm">
-              <span class="flex-1 min-w-0 truncate font-semibold text-gray-900">{{ l.item.name }}</span>
+              <span class="flex-1 min-w-0 truncate font-semibold text-gray-900">{{ itemLabel(l.item) }}</span>
               <span class="text-gray-400">{{ l.item.quantity }} → <strong class="text-gray-900">{{ l.counted }}</strong> {{ l.item.unit }}</span>
               <span class="w-16 text-right font-bold" [class]="l.diff > 0 ? 'text-green-600' : 'text-red-600'">
                 {{ l.diff > 0 ? '+' : '' }}{{ l.diff }}
@@ -121,6 +121,7 @@ export class InventoryCountModalComponent {
   X = X;
   Search = Search;
   ClipboardCheck = ClipboardCheck;
+  itemLabel = itemLabel;
 
   step: 'count' | 'review' = 'count';
   search = '';
@@ -132,19 +133,20 @@ export class InventoryCountModalComponent {
 
   constructor(private inventory: InventoryService, private outbox: OutboxService) {}
 
-  /** Insumos agrupados por categoría y ordenados, filtrados por la búsqueda. */
+  /** Insumos agrupados por categoría y subcategoría, y ordenados, filtrados por la búsqueda. */
   get groups(): { category: string; items: InventoryItem[] }[] {
     const q = this.search.trim().toLowerCase();
-    const map = new Map<string, InventoryItem[]>();
+    const map = new Map<string, { category: string; items: InventoryItem[] }>();
     for (const i of this.items) {
-      if (q && !i.name.toLowerCase().includes(q)) continue;
-      const cat = i.category || 'Sin categoría';
-      const list = map.get(cat);
-      if (list) list.push(i); else map.set(cat, [i]);
+      if (q && !itemLabel(i).toLowerCase().includes(q)) continue;
+      const cat = (i.category || 'Sin categoría') + (i.subcategory ? ` · ${i.subcategory}` : '');
+      const key = groupKey(i);
+      const group = map.get(key);
+      if (group) group.items.push(i); else map.set(key, { category: cat, items: [i] });
     }
-    return [...map.entries()]
-      .sort(([a], [b]) => byName.compare(a, b))
-      .map(([category, items]) => ({ category, items: items.sort((a, b) => byName.compare(a.name, b.name)) }));
+    return [...map.values()]
+      .sort((a, b) => byName.compare(a.category, b.category))
+      .map(({ category, items }) => ({ category, items: items.sort((a, b) => byName.compare(a.name, b.name)) }));
   }
 
   get countedCount(): number {
@@ -156,12 +158,12 @@ export class InventoryCountModalComponent {
     return this.items
       .map(i => ({ item: i, counted: this.counted[i.id], diff: this.diffOf(i) }))
       .filter(l => l.diff !== 0)
-      .sort((a, b) => byName.compare(a.item.name, b.item.name));
+      .sort((a, b) => byName.compare(itemLabel(a.item), itemLabel(b.item)));
   }
 
   /** Contado − sistema; 0 si no se contó. */
   diffOf(item: InventoryItem): number {
-    return item.id in this.counted ? round(this.counted[item.id] - item.quantity) : 0;
+    return item.id in this.counted ? roundQty(this.counted[item.id] - item.quantity) : 0;
   }
 
   setCount(id: string, v: number | string | null): void {
@@ -195,9 +197,4 @@ export class InventoryCountModalComponent {
 
   trackGroup(_: number, g: { category: string }): string { return g.category; }
   trackItem(_: number, i: InventoryItem): string { return i.id; }
-}
-
-/** Evita diferencias tipo 0.30000000000000004. */
-function round(n: number): number {
-  return Math.round(n * 10000) / 10000;
 }

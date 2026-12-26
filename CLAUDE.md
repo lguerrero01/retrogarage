@@ -130,7 +130,7 @@ Servicios en `src/app/services/`: `app.service` (carrito, pedidos, menú),
   se cerró, se rechaza y el aviso fijo lo muestra (reintentar o descartar).
 - **Inventario** (08b): entradas, mermas, compras y producción van por la cola con
   la RPC `inventory_op`, que anota el id en `inventory_ops` para que reintentar no
-  mueva el stock dos veces; crear y editar ítems van como filas (editar manda solo
+  mueva el stock dos veces (`entries` carga varios sabores juntos, todo o nada); crear y editar ítems van como filas (editar manda solo
   lo que cambió). Conteo, ajuste, borrar y deshacer merma exigen conexión: fijan
   el stock y enviados tarde lo dejarían mal.
 - **Cobrar una mesa** es la RPC `settle_session` (08a), todo o nada: guarda el
@@ -185,7 +185,7 @@ Migraciones en `supabase/migrations/`, numeradas por fase del plan POS:
 costo/rendimiento, compras, merma, packaging, deshacer merma, sub-recetas, variantes con stock, conteo físico) · `03a/b/d` (tasa, pagos, IVA) ·
 `04, 04a-e` (delivery) · `05a-f` (caja, fiado, reportes X/Z, cuentas, corregir/reabrir caja, editar/anular fiado) ·
 `07a` (roles vía `admin_list_users`/`admin_set_role` + trigger de auditoría) ·
-`07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes) · `08a` (cobrar mesa en un paso, equipo de caja) · `08b` (inventario sin internet).
+`07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes) · `08a` (cobrar mesa en un paso, equipo de caja) · `08b` (inventario sin internet) · `08c` (subcategoría y entrada por sabores).
 
 Tablas: `profiles`, `products`, `orders`, `orders_history`, `restaurant_tables`,
 `table_sessions`, `payments`, `customer_addresses`, `audit_log`,

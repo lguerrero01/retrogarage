@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X, Save, Plus, Trash2, ChefHat } from 'lucide-angular';
-import { InventoryItem, RecipeIngredient, cleanRecipe, prepUnitCost, realUnitCost } from '../../models/types';
+import { InventoryItem, RecipeIngredient, cleanRecipe, distinct, itemLabel, prepUnitCost, realUnitCost } from '../../models/types';
 
 @Component({
   selector: 'app-inventory-item-form',
@@ -31,9 +31,10 @@ import { InventoryItem, RecipeIngredient, cleanRecipe, prepUnitCost, realUnitCos
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-sm font-semibold text-gray-700 mb-1">Categoría</label>
-              <input [(ngModel)]="model.category" name="category"
+              <input [(ngModel)]="model.category" name="category" list="inv-categories" autocomplete="off"
                 class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors"
                 placeholder="Ej. Secos">
+              <datalist id="inv-categories"><option *ngFor="let c of categories" [value]="c"></option></datalist>
             </div>
             <div>
               <label class="block text-sm font-semibold text-gray-700 mb-1">Unidad</label>
@@ -41,6 +42,19 @@ import { InventoryItem, RecipeIngredient, cleanRecipe, prepUnitCost, realUnitCos
                 class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors"
                 placeholder="kg, L, unidad">
             </div>
+          </div>
+
+          <div>
+            <label for="inv-subcategory" class="block text-sm font-semibold text-gray-700 mb-1">
+              Subcategoría <span class="text-gray-400 font-normal">(opcional)</span>
+            </label>
+            <input [(ngModel)]="model.subcategory" id="inv-subcategory" name="subcategory" list="inv-subcategories" autocomplete="off"
+              class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors"
+              placeholder="Ej. Refresco 1lt">
+            <datalist id="inv-subcategories"><option *ngFor="let s of subcategories" [value]="s"></option></datalist>
+            <p class="text-xs text-gray-500 mt-1">
+              Junta en un grupo los sabores o modelos de un mismo producto. En Nombre va solo el sabor, p. ej. Chinotto.
+            </p>
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -80,7 +94,7 @@ import { InventoryItem, RecipeIngredient, cleanRecipe, prepUnitCost, realUnitCos
                 <select [(ngModel)]="ing.itemId" [name]="'ing' + i" (ngModelChange)="onIngredientChange(ing)"
                   class="flex-1 min-w-0 border border-gray-300 rounded-lg px-2 py-2 text-sm">
                   <option value="" disabled>Insumo…</option>
-                  <option *ngFor="let it of ingredientOptions" [value]="it.id">{{ it.name }}</option>
+                  <option *ngFor="let it of ingredientOptions" [value]="it.id">{{ itemLabel(it) }}</option>
                 </select>
                 <input [(ngModel)]="ing.qty" [name]="'qty' + i" type="number" min="0" step="0.001"
                   class="w-20 border border-gray-300 rounded-lg px-2 py-2 text-sm">
@@ -154,6 +168,7 @@ export class InventoryItemFormComponent implements OnInit {
   Plus = Plus;
   Trash2 = Trash2;
   ChefHat = ChefHat;
+  itemLabel = itemLabel;
   @Input() saving = false;
 
   isPrep = false;
@@ -161,9 +176,13 @@ export class InventoryItemFormComponent implements OnInit {
   batchYield = 1;
 
   model: Omit<InventoryItem, 'id'> = {
-    name: '', category: '', unit: 'unidad',
+    name: '', category: '', subcategory: '', unit: 'unidad',
     quantity: 0, minQuantity: 0, notes: '', cost: 0, yieldFactor: 100
   };
+
+  /** Lo ya usado, para sugerirlo al escribir. */
+  categories: string[] = [];
+  subcategories: string[] = [];
 
   get realCost(): number { return realUnitCost(this.model); }
 
@@ -181,16 +200,19 @@ export class InventoryItemFormComponent implements OnInit {
 
   onIngredientChange(ing: RecipeIngredient): void {
     const it = this.byId.get(ing.itemId);
-    if (it) { ing.itemName = it.name; ing.unit = it.unit; }
+    if (it) { ing.itemName = itemLabel(it); ing.unit = it.unit; }
   }
 
   ngOnInit(): void {
+    this.categories = distinct(this.items.map(i => i.category));
+    this.subcategories = distinct(this.items.map(i => i.subcategory));
     this.byId = new Map(this.items.map(i => [i.id, i]));
     this.ingredientOptions = this.items.filter(i => i.id !== this.item?.id);
     if (this.item) {
       this.model = {
         name: this.item.name,
         category: this.item.category,
+        subcategory: this.item.subcategory,
         unit: this.item.unit,
         quantity: this.item.quantity,
         minQuantity: this.item.minQuantity,
@@ -210,6 +232,7 @@ export class InventoryItemFormComponent implements OnInit {
     const payload: Partial<InventoryItem> = {
       name: this.model.name.trim(),
       category: (this.model.category || '').trim(),
+      subcategory: (this.model.subcategory || '').trim(),
       unit: (this.model.unit || 'unidad').trim(),
       minQuantity: Number(this.model.minQuantity) || 0,
       notes: (this.model.notes || '').trim(),

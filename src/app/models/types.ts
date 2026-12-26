@@ -358,6 +358,8 @@ export interface InventoryItem {
   id: string;
   name: string;
   category: string;
+  /** Agrupa variantes dentro de la categoría: "Refresco 1lt" reúne sus sabores. '' = suelto. */
+  subcategory: string;
   unit: string;
   quantity: number;
   minQuantity: number;
@@ -392,8 +394,37 @@ export interface StockCountChange {
   diff: number;
 }
 
+/** Insumos de una misma subcategoría (los sabores de "Refresco 1lt"). */
+export interface InventoryGroup {
+  name: string;
+  items: InventoryItem[];
+}
+
+/** Lo que llegó de un grupo. `newItems` son sabores que no existían: se crean con su cantidad. */
+export interface GroupEntry {
+  entries: { itemId: string; quantity: number }[];
+  newItems: Omit<InventoryItem, 'id'>[];
+  reason: string;
+}
+
+/** Sin distinguir mayúsculas: "refresco 1LT" y "Refresco 1lt" son el mismo grupo. */
+export function groupKey(i: Pick<InventoryItem, 'category' | 'subcategory'>): string {
+  return `${i.category}|${i.subcategory}`.toLowerCase();
+}
+
+/** Cantidad con 4 decimales: evita 0.30000000000000004. */
+export const roundQty = (n: number): number => Math.round(n * 1e4) / 1e4;
+
+/** Nombre completo: "Refresco 1lt · Chinotto". Fuera de su grupo, "Chinotto" solo no dice cuál es. */
+export function itemLabel(i: Pick<InventoryItem, 'name' | 'subcategory'>): string {
+  return i.subcategory ? `${i.subcategory} · ${i.name}` : i.name;
+}
+
 /** Orden alfabético en español (ñ, acentos) para listas de insumos. */
 export const byName = new Intl.Collator('es');
+
+/** Valores usados, sin repetir ni vacíos, en orden alfabético. */
+export const distinct = (values: string[]): string[] => [...new Set(values.filter(Boolean))].sort(byName.compare);
 
 // ── Estado de stock (tarjeta, lista, contadores y orden por urgencia) ──
 export type StockStatus = 'out' | 'low' | 'ok';

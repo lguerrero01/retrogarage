@@ -83,6 +83,8 @@ export const HELP_GROUPS: HelpGroup[] = [
         'La lista sale ordenada por urgencia: primero los agotados, después los que están bajo el mínimo. Toca "Bajo" o "Agotados" arriba para ver solo esos; los botones de al lado cambian entre lista y tarjetas.',
         'La barra de cada insumo muestra el stock: la marca del medio es el mínimo.',
         '"Nuevo ítem": nombre, unidad, stock mínimo, costo y % de rendimiento (lo que se aprovecha tras la merma).',
+        'Sabores o modelos de un mismo producto: crea un ítem por sabor (nombre "Chinotto") con la misma subcategoría ("Refresco 1lt"). En la lista salen juntos en un grupo con su total; tócalo para ver cada uno.',
+        'Cuando llega mercancía de un grupo, toca su botón "Entrada", escribe cuánto llegó de cada sabor y guarda todo junto. Lo vacío no se toca. El admin puede agregar ahí mismo un sabor nuevo.',
         '"Registrar compra" suma stock y actualiza el costo.',
         'Preparaciones (sub-recetas, como la cebolla caramelizada): al crear el ítem marca "Es una preparación", carga los ingredientes de un lote y cuánto rinde.',
         'Cuando cocinas un lote toca "Producir lote": se descuentan los ingredientes, sube el stock de la preparación y su costo se calcula solo.',
@@ -166,7 +168,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       steps: [
         '"Agregar producto": nombre, precio, foto, categoría, ingredientes, opciones con precio extra y receta (insumos que consume).',
         'Con la receta cargada, el formulario muestra costo y margen del producto.',
-        'Variantes con stock propio (sabores de refresco, modelos de sticker): crea un producto, p. ej. "Refresco 1lt", con un grupo obligatorio "Sabor" y en cada opción elige en "Descuenta" su insumo. Al vender se descuenta el sabor elegido.',
+        'Variantes con stock propio (sabores de refresco, modelos de sticker): en Inventario carga cada sabor con su subcategoría. Aquí crea un producto, p. ej. "Refresco 1lt", con un grupo obligatorio "Sabor" y en cada opción elige en "Descuenta" su insumo. Al vender se descuenta el sabor elegido.',
         'Categorías, Empaque (envases para delivery) y Landing (la portada pública).',
         'Tasa del día: Bs por $; se usa en todos los cobros y tickets.',
         '"Clientes registrados" muestra quién tiene cuenta.',

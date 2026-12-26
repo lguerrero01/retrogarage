@@ -2,8 +2,8 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { LucideAngularModule, Plus, Search, Boxes, AlertTriangle, History, PackageX, List, LayoutGrid, ClipboardCheck } from 'lucide-angular';
-import { InventoryItem, InventoryMovementType, StockCountChange, StockStatus, byName, prepUnitCost, stockStatus } from '../../models/types';
+import { LucideAngularModule, Plus, Search, Boxes, AlertTriangle, History, PackageX, List, LayoutGrid, ClipboardCheck, ChevronRight } from 'lucide-angular';
+import { GroupEntry, InventoryGroup, InventoryItem, InventoryMovementType, STOCK_STATUS_LABEL, StockCountChange, StockStatus, byName, distinct, groupKey, itemLabel, prepUnitCost, roundQty, stockStatus } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
 import { CurrencyService } from '../../services/currency.service';
 import { AuthService } from '../../services/auth.service';
@@ -12,12 +12,22 @@ import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { InventoryItemCardComponent } from './inventory-item-card.component';
 import { InventoryItemFormComponent } from './inventory-item-form.component';
+import { InventoryGroupEntryModalComponent } from './inventory-group-entry-modal.component';
 import { InventoryMovementModalComponent } from './inventory-movement-modal.component';
 import { InventoryPurchaseModalComponent } from './inventory-purchase-modal.component';
 import { InventoryProduceModalComponent } from './inventory-produce-modal.component';
 import { InventoryHistoryComponent } from './inventory-history.component';
 import { InventoryCountModalComponent } from './inventory-count-modal.component';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
+
+/** Lo que ocupa un lugar en la lista: un insumo suelto o un grupo con sus sabores. */
+interface InventoryBlock {
+  key: string;
+  /** Los que pasan el filtro. */
+  items: InventoryItem[];
+  /** El grupo completo, sin filtrar; null = insumo suelto. */
+  group: InventoryGroup | null;
+}
 
 type InventoryViewMode = 'list' | 'cards';
 const VIEW_KEY = 'inventory-view';
@@ -34,7 +44,7 @@ function savedView(): InventoryViewMode {
   imports: [
     CommonModule, FormsModule, LucideAngularModule,
     InventoryItemCardComponent, InventoryItemFormComponent,
-    InventoryMovementModalComponent, InventoryPurchaseModalComponent, InventoryProduceModalComponent,
+    InventoryGroupEntryModalComponent, InventoryMovementModalComponent, InventoryPurchaseModalComponent, InventoryProduceModalComponent,
     InventoryHistoryComponent, InventoryCountModalComponent, SkeletonCardComponent
   ],
   template: `
@@ -70,7 +80,7 @@ function savedView(): InventoryViewMode {
 
       <!-- KPIs: tocar uno filtra la lista -->
       <div class="grid grid-cols-3 gap-3 mt-6 animate-fadeInUp stagger-1">
-        <button (click)="statusFilter = ''" [class]="kpiClass('')"
+        <button (click)="toggleStatus('')" [class]="kpiClass('')"
           class="text-left bg-white rounded-2xl shadow p-4 press-effect transition-all">
           <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Ítems</p>
           <p class="text-2xl font-extrabold text-gray-900 mt-1">{{ items.length }}</p>
@@ -97,10 +107,10 @@ function savedView(): InventoryViewMode {
           <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <lucide-icon [img]="Search" class="h-5 w-5 text-gray-400"></lucide-icon>
           </div>
-          <input [(ngModel)]="search" placeholder="Buscar ítem..."
+          <input [(ngModel)]="search" (ngModelChange)="refresh()" placeholder="Buscar ítem..."
             class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
         </div>
-        <select [(ngModel)]="categoryFilter"
+        <select [(ngModel)]="categoryFilter" (ngModelChange)="refresh()"
           class="border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
           <option value="">Todas las categorías</option>
           <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
@@ -123,7 +133,7 @@ function savedView(): InventoryViewMode {
       </div>
 
       <!-- Vacío -->
-      <div *ngIf="loaded && filtered.length === 0"
+      <div *ngIf="loaded && blocks.length === 0"
            class="text-center py-20 text-gray-400 animate-fadeIn">
         <lucide-icon [img]="Boxes" class="h-12 w-12 mx-auto mb-3 opacity-40"></lucide-icon>
         <p class="font-semibold">{{ items.length === 0 ? 'Aún no hay ítems en el inventario' : 'Sin resultados' }}</p>
@@ -131,21 +141,42 @@ function savedView(): InventoryViewMode {
 
       <!-- Lista (filas) o grid (tarjetas), ordenados por urgencia: agotados, bajos, resto.
            focus-within sube la fila/tarjeta para que su menú ⋯ no quede debajo de la siguiente. -->
-      <div *ngIf="loaded && filtered.length > 0"
+      <div *ngIf="loaded && blocks.length > 0"
            [class]="view === 'list'
              ? 'mt-6 bg-white rounded-2xl shadow divide-y divide-gray-100'
              : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 mt-6'">
-        <div *ngFor="let item of filtered; let i = index; trackBy: trackById"
-             class="relative focus-within:z-20 animate-fadeInUp" [class]="'stagger-' + (i % 8 + 1)">
-          <app-inventory-item-card
-            [item]="item" [isAdmin]="isAdmin" [compact]="view === 'list'"
-            (movement)="openMovement(item, $event)"
-            (purchase)="purchaseItem = item"
-            (produce)="produceItem = item"
-            (edit)="openForm(item)"
-            (remove)="confirmDelete(item)"
-            (history)="openHistory(item)">
-          </app-inventory-item-card>
+        <div *ngFor="let block of blocks; let i = index; trackBy: trackByKey"
+             class="relative focus-within:z-20 animate-fadeInUp"
+             [class]="'stagger-' + (i % 8 + 1) + (block.group && view === 'cards' ? ' col-span-full bg-white rounded-2xl shadow' : '')">
+          <div *ngIf="block.group as group" class="flex items-center gap-3 px-4 py-3">
+            <button type="button" (click)="toggleGroup(block.key)" [attr.aria-expanded]="isOpen(block.key)"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left">
+              <lucide-icon [img]="ChevronRight" class="h-5 w-5 flex-shrink-0 text-gray-400 transition-transform"
+                [class.rotate-90]="isOpen(block.key)"></lucide-icon>
+              <span class="min-w-0 flex-1">
+                <span class="block font-extrabold text-gray-900 truncate">{{ group.name }}</span>
+                <span class="block text-xs text-gray-500">{{ groupSummary(group) }}</span>
+                <span *ngIf="groupAlert(group) as alert" class="block text-xs font-bold text-red-600">{{ alert }}</span>
+              </span>
+            </button>
+            <button type="button" (click)="entryGroup = group" [attr.aria-label]="'Entrada de ' + group.name"
+              class="flex items-center gap-1.5 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold px-3 py-2 rounded-xl press-effect transition-colors">
+              <lucide-icon [img]="Plus" class="h-4 w-4"></lucide-icon> Entrada
+            </button>
+          </div>
+          <div *ngIf="!block.group || isOpen(block.key)" [class]="itemsClass(block)">
+            <div *ngFor="let item of block.items; trackBy: trackById" class="relative focus-within:z-20 h-full">
+              <app-inventory-item-card
+                [item]="item" [isAdmin]="isAdmin" [compact]="view === 'list'"
+                (movement)="openMovement(item, $event)"
+                (purchase)="purchaseItem = item"
+                (produce)="produceItem = item"
+                (edit)="openForm(item)"
+                (remove)="confirmDelete(item)"
+                (history)="openHistory(item)">
+              </app-inventory-item-card>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -164,6 +195,13 @@ function savedView(): InventoryViewMode {
       (submitMovement)="saveMovement($event)"
       (close)="movementItem = null">
     </app-inventory-movement-modal>
+
+    <app-inventory-group-entry-modal [saving]="saving" *ngIf="entryGroup"
+      [group]="entryGroup"
+      [isAdmin]="isAdmin"
+      (submitEntry)="saveGroupEntry($event)"
+      (close)="entryGroup = null">
+    </app-inventory-group-entry-modal>
 
     <app-inventory-purchase-modal [saving]="saving" *ngIf="purchaseItem"
       [item]="purchaseItem"
@@ -200,8 +238,11 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   List = List;
   LayoutGrid = LayoutGrid;
   ClipboardCheck = ClipboardCheck;
+  ChevronRight = ChevronRight;
 
   items: InventoryItem[] = [];
+  /** Lo que se ve: `items` filtrados y agrupados. Se recalcula en refresh(). */
+  blocks: InventoryBlock[] = [];
   loaded = false;
   isAdmin = false;
 
@@ -210,11 +251,15 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   statusFilter: Exclude<StockStatus, 'ok'> | '' = '';
   view: InventoryViewMode = savedView();
 
+  /** Grupos desplegados. */
+  private openGroups = new Set<string>();
+
   showForm = false;
   editing: InventoryItem | null = null;
 
   movementItem: InventoryItem | null = null;
   movementType: InventoryMovementType | null = null;
+  entryGroup: InventoryGroup | null = null;
   purchaseItem: InventoryItem | null = null;
   produceItem: InventoryItem | null = null;
 
@@ -239,7 +284,7 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     this.isAdmin = this.auth.canAccessAdmin();
     this.currency.ensureLoaded();
     this.inventory.start();
-    this.subs.push(this.inventory.items$.subscribe(i => (this.items = i)));
+    this.subs.push(this.inventory.items$.subscribe(i => { this.items = i; this.refresh(); }));
     this.subs.push(this.inventory.loaded$.subscribe(l => (this.loaded = l)));
   }
 
@@ -248,19 +293,73 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   }
 
   get categories(): string[] {
-    return [...new Set(this.items.map(i => i.category).filter(Boolean))].sort();
+    return distinct(this.items.map(i => i.category));
   }
 
   /** Filtrados por búsqueda, categoría y estado; lo urgente primero. */
-  get filtered(): InventoryItem[] {
+  private get filtered(): InventoryItem[] {
     const q = this.search.trim().toLowerCase();
     return this.items
       .filter(i =>
-        (!q || i.name.toLowerCase().includes(q)) &&
+        (!q || itemLabel(i).toLowerCase().includes(q)) &&
         (!this.categoryFilter || i.category === this.categoryFilter) &&
         (!this.statusFilter || stockStatus(i) === this.statusFilter))
       .sort((a, b) =>
-        STATUS_RANK[stockStatus(a)] - STATUS_RANK[stockStatus(b)] || byName.compare(a.name, b.name));
+        STATUS_RANK[stockStatus(a)] - STATUS_RANK[stockStatus(b)] || byName.compare(itemLabel(a), itemLabel(b)));
+  }
+
+  /** Tras cambiar los datos o un filtro: junta cada subcategoría en el lugar de su insumo más urgente. */
+  refresh(): void {
+    const groups = new Map<string, InventoryGroup>();
+    for (const i of this.items) {
+      if (!i.subcategory) continue;
+      const key = groupKey(i);
+      const group = groups.get(key);
+      if (group) group.items.push(i);
+      else groups.set(key, { name: i.subcategory, items: [i] });
+    }
+    const blocks = new Map<string, InventoryBlock>();
+    for (const i of this.filtered) {
+      const key = i.subcategory ? groupKey(i) : i.id;
+      const block = blocks.get(key);
+      if (block) block.items.push(i);
+      else blocks.set(key, { key, items: [i], group: groups.get(key) ?? null });
+    }
+    this.blocks = [...blocks.values()];
+  }
+
+  /** Al buscar o filtrar por estado se abren todos: si no, el resultado quedaría escondido. */
+  isOpen(key: string): boolean {
+    return !!this.search.trim() || !!this.statusFilter || this.openGroups.has(key);
+  }
+
+  itemsClass(b: InventoryBlock): string {
+    if (!b.group) return 'h-full';
+    return this.view === 'list'
+      ? 'ml-6 border-l-2 border-gray-100 divide-y divide-gray-100'
+      : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 p-4 pt-1';
+  }
+
+  toggleGroup(key: string): void {
+    if (!this.openGroups.delete(key)) this.openGroups.add(key);
+  }
+
+  /** "Refrescos · 3 ítems · 26 unidad". El total solo si todos usan la misma unidad. */
+  groupSummary(g: InventoryGroup): string {
+    const parts = [g.items[0].category || 'Sin categoría', `${g.items.length} ${g.items.length === 1 ? 'ítem' : 'ítems'}`];
+    const unit = g.items[0].unit;
+    if (g.items.every(i => i.unit === unit)) {
+      parts.push(`${roundQty(g.items.reduce((sum, i) => sum + i.quantity, 0))} ${unit}`);
+    }
+    return parts.join(' · ');
+  }
+
+  /** Qué falta reponer: "Agotado: Chinotto · Bajo: Coca-Cola". '' = nada. */
+  groupAlert(g: InventoryGroup): string {
+    return (['out', 'low'] as const).map(s => {
+      const names = g.items.filter(i => stockStatus(i) === s).map(i => i.name).join(', ');
+      return names && `${STOCK_STATUS_LABEL[s]}: ${names}`;
+    }).filter(Boolean).join(' · ');
   }
 
   get counts(): Record<StockStatus, number> {
@@ -269,8 +368,9 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     return c;
   }
 
-  toggleStatus(s: Exclude<StockStatus, 'ok'>): void {
+  toggleStatus(s: Exclude<StockStatus, 'ok'> | ''): void {
     this.statusFilter = this.statusFilter === s ? '' : s;
+    this.refresh();
   }
 
   kpiClass(s: StockStatus | ''): string {
@@ -282,6 +382,7 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* sin almacenamiento: solo esta sesión */ }
   }
 
+  trackByKey(_: number, b: InventoryBlock): string { return b.key; }
   trackById(_: number, i: InventoryItem): string { return i.id; }
 
   openForm(item: InventoryItem | null): void {
@@ -333,6 +434,15 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     if (saved) this.movementItem = null;
   }
 
+  async saveGroupEntry(ev: GroupEntry): Promise<void> {
+    const group = this.entryGroup;
+    if (!group) return;
+    const saved = await this.save(
+      () => this.inventory.addEntries(group.name, ev),
+      `Entrada registrada · ${group.name}`, 'No se pudo registrar la entrada');
+    if (saved) this.entryGroup = null;
+  }
+
   async savePurchase(ev: { supplier: string; quantity: number; unitCostUsd: number; currency: 'usd' | 'bs'; origAmount: number }): Promise<void> {
     const item = this.purchaseItem;
     if (!item) return;
@@ -348,7 +458,7 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     const cost = prepUnitCost(item.recipe, item.batchYield, new Map(this.items.map(i => [i.id, i])));
     const saved = await this.save(
       () => this.inventory.produceBatch(item, quantity),
-      `Producido: ${quantity} ${item.unit} de ${item.name} · $${cost.toFixed(2)}/${item.unit}`, 'No se pudo producir');
+      `Producido: ${quantity} ${item.unit} de ${itemLabel(item)} · $${cost.toFixed(2)}/${item.unit}`, 'No se pudo producir');
     if (saved) this.produceItem = null;
   }
 
@@ -368,7 +478,7 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     if (this.outbox.blocked(item.id)) return;
     const ok = await this.confirm.confirm({
       title: 'Eliminar ítem',
-      message: `¿Eliminar "${item.name}" del inventario? Esta acción no se puede deshacer.`,
+      message: `¿Eliminar "${itemLabel(item)}" del inventario? Esta acción no se puede deshacer.`,
       confirmText: 'Eliminar',
       cancelText: 'Cancelar',
       danger: true

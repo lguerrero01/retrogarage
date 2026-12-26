@@ -106,7 +106,7 @@
             <select [(ngModel)]="p.itemId" [name]="'pack-item-'+pi" (ngModelChange)="onPackagingItemChange(p)"
                     class="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-sm">
               <option value="">Seleccionar insumo…</option>
-              <option *ngFor="let inv of inventoryItems" [value]="inv.id">{{ inv.name }} ({{ inv.unit }})</option>
+              <option *ngFor="let inv of inventoryItems" [value]="inv.id">{{ itemLabel(inv) }} ({{ inv.unit }})</option>
             </select>
             <input type="number" min="0" step="0.5" [(ngModel)]="p.qty" [name]="'pack-qty-'+pi"
                    class="w-20 px-2 py-2 border border-gray-300 rounded-lg text-sm">
@@ -526,7 +526,7 @@
                   <select [(ngModel)]="stock.itemId" [name]="'opt-item-'+gi+'-'+oi" (ngModelChange)="onRecipeItemChange(stock)"
                           class="flex-1 min-w-0 px-2 py-1 border border-gray-300 rounded-lg text-xs">
                     <option value="">Nada</option>
-                    <option *ngFor="let inv of inventoryItems" [value]="inv.id">{{ inv.name }} ({{ inv.unit }})</option>
+                    <option *ngFor="let inv of inventoryItems" [value]="inv.id">{{ itemLabel(inv) }} ({{ inv.unit }})</option>
                   </select>
                   <input *ngIf="stock.itemId" type="number" min="0" step="0.01" [(ngModel)]="stock.qty" [name]="'opt-qty-'+gi+'-'+oi"
                          class="w-16 px-2 py-1 border border-gray-300 rounded-lg text-xs">
@@ -558,7 +558,7 @@
               <select [(ngModel)]="ing.itemId" [name]="'rec-item-'+ri" (ngModelChange)="onRecipeItemChange(ing)"
                       class="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-sm">
                 <option value="">Seleccionar insumo…</option>
-                <option *ngFor="let inv of inventoryItems" [value]="inv.id">{{ inv.name }} ({{ inv.unit }})</option>
+                <option *ngFor="let inv of inventoryItems" [value]="inv.id">{{ itemLabel(inv) }} ({{ inv.unit }})</option>
               </select>
               <input type="number" min="0" step="0.01" [(ngModel)]="ing.qty" [name]="'rec-qty-'+ri"
                      placeholder="Cant."

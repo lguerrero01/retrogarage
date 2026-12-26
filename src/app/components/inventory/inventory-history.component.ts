@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X, Plus, Minus, Edit, Undo2 } from 'lucide-angular';
-import { InventoryItem, InventoryMovement, InventoryMovementType } from '../../models/types';
+import { InventoryItem, InventoryMovement, InventoryMovementType, itemLabel } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { OutboxService } from '../../services/outbox.service';
@@ -22,7 +22,7 @@ const AUTO_SALIDA = /^(Venta|Packaging|Producción) /;
         <div class="flex items-center justify-between px-5 py-4 bg-gradient-to-br from-brand-indigo to-brand-purple text-white sticky top-0 z-10">
           <div class="min-w-0">
             <h2 class="font-extrabold text-lg truncate">Historial</h2>
-            <p class="text-xs text-white/70 truncate">{{ item ? item.name : 'Todos los ítems' }}</p>
+            <p class="text-xs text-white/70 truncate">{{ item ? itemLabel(item) : 'Todos los ítems' }}</p>
           </div>
           <button (click)="close.emit()" class="p-1 hover:bg-white/15 rounded-lg press-effect">
             <lucide-icon [img]="X" class="h-5 w-5"></lucide-icon>
@@ -83,6 +83,7 @@ export class InventoryHistoryComponent implements OnInit {
   @Output() close = new EventEmitter<void>();
 
   X = X;
+  itemLabel = itemLabel;
   Plus = Plus;
   Minus = Minus;
   Edit = Edit;

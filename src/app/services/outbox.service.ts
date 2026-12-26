@@ -32,10 +32,10 @@ export interface SettleWrite {
   effects: RowWrite[];
 }
 
-/** Entrada, merma, compra o producción (RPC inventory_op). Reintentar no mueve el stock dos veces. */
+/** Entrada (de uno o varios insumos), merma, compra o producción (RPC inventory_op). Reintentar no mueve el stock dos veces. */
 export interface InventoryWrite {
   type: 'inventory';
-  args: { p_id: string; p_kind: 'movement' | 'purchase' | 'production'; p_args: Record<string, unknown> };
+  args: { p_id: string; p_kind: 'movement' | 'entries' | 'purchase' | 'production'; p_args: Record<string, unknown> };
   /** Lo que cambia en pantalla mientras se envía. */
   effects: RowWrite[];
 }
@@ -227,7 +227,11 @@ export class OutboxService {
     if (write.type === 'inventory') {
       // El servidor devuelve cómo quedó cada insumo: eso reemplaza lo calculado en pantalla.
       const rows = await ok(supabase.rpc('inventory_op', { ...write.args, p_at })) as Row[];
-      return rows.map(row => ({ table: 'inventory_items', type: 'update', row }));
+      // Los insumos nuevos van primero: la respuesta solo trae stock y costo.
+      return [
+        ...write.effects.filter(e => e.type === 'insert'),
+        ...rows.map((row): RowWrite => ({ table: 'inventory_items', type: 'update', row }))
+      ];
     }
     if (write.type === 'settle') {
       const { closed } = await ok(supabase.rpc('settle_session', { ...write.args, p_at })) as { closed: boolean };

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { supabase } from '../config/supabase.client';
 import { cachedQuery } from '../offline/cached-query';
-import { InventoryItem, InventoryMovement, InventoryMovementType, RecipeIngredient, StockCountChange, grossQty } from '../models/types';
+import { GroupEntry, InventoryItem, InventoryMovement, InventoryMovementType, RecipeIngredient, StockCountChange, grossQty, itemLabel } from '../models/types';
 import { SupabaseRealtimeService } from './supabase-realtime.service';
 import { AuthService } from './auth.service';
 import { InventoryWrite, OutboxService, RowWrite } from './outbox.service';
@@ -11,6 +11,7 @@ interface DbItem {
   id: string;
   name: string;
   category: string;
+  subcategory?: string;
   unit: string;
   quantity: number;
   min_quantity: number;
@@ -40,6 +41,7 @@ function toItem(r: DbItem): InventoryItem {
     id: r.id,
     name: r.name,
     category: r.category ?? '',
+    subcategory: r.subcategory ?? '',
     unit: r.unit ?? 'unidad',
     quantity: Number(r.quantity ?? 0),
     minQuantity: Number(r.min_quantity ?? 0),
@@ -57,6 +59,7 @@ function toItemRow(i: Partial<InventoryItem>): Partial<DbItem> {
   const row: Partial<DbItem> = {};
   if (i.name !== undefined) row.name = i.name;
   if (i.category !== undefined) row.category = i.category;
+  if (i.subcategory !== undefined) row.subcategory = i.subcategory;
   if (i.unit !== undefined) row.unit = i.unit;
   if (i.quantity !== undefined) row.quantity = i.quantity;
   if (i.minQuantity !== undefined) row.min_quantity = i.minQuantity;
@@ -115,7 +118,7 @@ export class InventoryService {
 
   /** Pasa por la cola de envíos, igual que editar, mover, comprar y producir: si se corta internet queda pendiente. */
   createItem(item: Omit<InventoryItem, 'id'>) {
-    return this.outbox.submit(`Ítem nuevo · ${item.name}`, [{
+    return this.outbox.submit(`Ítem nuevo · ${itemLabel(item)}`, [{
       table: 'inventory_items', type: 'insert', row: { id: crypto.randomUUID(), ...toItemRow(item) }, timeColumn: 'created_at'
     }]);
   }
@@ -126,7 +129,7 @@ export class InventoryService {
     const changed = Object.entries(toItemRow(changes))
       .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k as keyof DbItem]));
     if (!changed.length) return 'sent';
-    return this.outbox.submit(`Editar · ${item.name}`, [{
+    return this.outbox.submit(`Editar · ${itemLabel(item)}`, [{
       table: 'inventory_items', type: 'update', row: { id: item.id, ...Object.fromEntries(changed) }
     }]);
   }
@@ -138,9 +141,23 @@ export class InventoryService {
 
   /** Entrada o merma; un trigger en Postgres ajusta la cantidad del ítem. */
   addMovement(item: InventoryItem, type: 'entrada' | 'salida', quantity: number, reason: string, responsible = '') {
-    return this.submitOp(`${type === 'entrada' ? 'Entrada' : 'Merma'} · ${item.name}`, 'movement',
+    return this.submitOp(`${type === 'entrada' ? 'Entrada' : 'Merma'} · ${itemLabel(item)}`, 'movement',
       { item_id: item.id, type, quantity, reason, responsible },
       [stockEffect(item.id, type === 'entrada' ? quantity : -quantity)]);
+  }
+
+  /**
+   * Entrada de varios insumos de una vez (los sabores que llegaron), todo o nada.
+   * `newItems` se crean en el mismo paso, con su cantidad como primera entrada.
+   */
+  addEntries(group: string, { entries, newItems, reason }: GroupEntry) {
+    const created = newItems.map(i => ({ id: crypto.randomUUID() as string, ...toItemRow(i) }));
+    return this.submitOp(`Entrada · ${group}`, 'entries',
+      { entries: entries.map(e => ({ item_id: e.itemId, quantity: e.quantity })), new_items: created, reason },
+      [
+        ...created.map((row): RowWrite => ({ table: 'inventory_items', type: 'insert', row, timeColumn: 'created_at' })),
+        ...entries.map(e => stockEffect(e.itemId, e.quantity))
+      ]);
   }
 
   /**
@@ -174,7 +191,7 @@ export class InventoryService {
     currency: 'usd' | 'bs',
     origAmount: number
   ) {
-    return this.submitOp(`Compra · ${item.name}`, 'purchase',
+    return this.submitOp(`Compra · ${itemLabel(item)}`, 'purchase',
       { item_id: item.id, supplier, quantity, unit_cost_usd: unitCostUsd, currency, orig_amount: origAmount },
       [stockEffect(item.id, quantity)]);
   }
@@ -186,7 +203,7 @@ export class InventoryService {
     const used = (item.recipe ?? [])
       .filter(r => r.itemId !== item.id)
       .map(r => stockEffect(r.itemId, -grossQty(r.qty * lots, byId.get(r.itemId))));
-    return this.submitOp(`Producción · ${item.name}`, 'production',
+    return this.submitOp(`Producción · ${itemLabel(item)}`, 'production',
       { item_id: item.id, quantity }, [...used, stockEffect(item.id, quantity)]);
   }
 

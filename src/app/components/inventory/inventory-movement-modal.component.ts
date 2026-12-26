@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X, Plus, Minus, Edit } from 'lucide-angular';
-import { InventoryItem, InventoryMovementType } from '../../models/types';
+import { InventoryItem, InventoryMovementType, itemLabel } from '../../models/types';
 
 @Component({
   selector: 'app-inventory-movement-modal',
@@ -16,7 +16,7 @@ import { InventoryItem, InventoryMovementType } from '../../models/types';
         <div class="flex items-center justify-between px-5 py-4 bg-gradient-to-br from-brand-indigo to-brand-purple text-white rounded-t-2xl">
           <div class="min-w-0">
             <h2 class="font-extrabold text-lg truncate">Registrar movimiento</h2>
-            <p class="text-xs text-white/70 truncate">{{ item.name }} · {{ item.quantity }} {{ item.unit }}</p>
+            <p class="text-xs text-white/70 truncate">{{ itemLabel(item) }} · {{ item.quantity }} {{ item.unit }}</p>
           </div>
           <button (click)="close.emit()" class="p-1 hover:bg-white/15 rounded-lg press-effect">
             <lucide-icon [img]="X" class="h-5 w-5"></lucide-icon>
@@ -104,6 +104,7 @@ export class InventoryMovementModalComponent {
   @Output() close = new EventEmitter<void>();
 
   X = X;
+  itemLabel = itemLabel;
   Plus = Plus;
   Minus = Minus;
   Edit = Edit;
