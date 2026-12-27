@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X } from 'lucide-angular';
 import { GroupEntry, InventoryGroup, InventoryItem, isPrep } from '../../models/types';
 import { FlavorLine, InventoryFlavorLinesComponent, flavorError, namedLines, toNewItems } from './inventory-flavor-lines.component';
+import { CurrencyService } from '../../services/currency.service';
 
 /** Entrada de un grupo: cuánto llegó de cada sabor, en una sola pantalla. Lo vacío no se toca. */
 @Component({
@@ -45,7 +46,23 @@ import { FlavorLine, InventoryFlavorLinesComponent, flavorError, namedLines, toN
         </div>
 
         <div class="px-5 py-4 border-t border-gray-100 space-y-3">
-          <input [(ngModel)]="reason" name="reason" aria-label="Motivo" placeholder="Motivo (opcional), ej. Pedido del lunes"
+          <div *ngIf="isAdmin">
+            <label for="group-entry-total" class="block text-sm font-semibold text-gray-700 mb-1">
+              ¿Cuánto pagaste por todo? <span class="text-gray-500 font-normal">(opcional)</span>
+            </label>
+            <div class="flex gap-2">
+              <input [(ngModel)]="total" id="group-entry-total" name="total" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"
+                class="flex-1 min-w-0 px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent">
+              <button *ngFor="let c of currencies" type="button" (click)="currency = c.id" [disabled]="c.id === 'bs' && !money.hasRate()"
+                [attr.aria-pressed]="currency === c.id" class="px-4 rounded-xl text-sm font-bold press-effect disabled:opacity-40"
+                [class]="currency === c.id ? 'bg-brand-indigo text-white' : 'bg-gray-100 text-gray-600'">{{ c.label }}</button>
+            </div>
+            <p class="text-xs text-gray-500 mt-1">
+              {{ paid ? 'Sale a $' + paid.unitCostUsd.toFixed(2) + ' cada ' + template.unit + ', igual para todos. Actualiza el costo.'
+                      : 'Si lo dejas vacío, solo suma stock y el costo no cambia.' }}
+            </p>
+          </div>
+          <input [(ngModel)]="reason" name="reason" aria-label="Proveedor o motivo" placeholder="Proveedor o motivo (opcional)"
             class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent">
           <p *ngIf="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
           <div class="flex gap-3">
@@ -74,6 +91,11 @@ export class InventoryGroupEntryModalComponent {
   received: Record<string, number | null> = {};
   newLines: FlavorLine[] = [];
   reason = '';
+  total: number | null = null;
+  currency: 'usd' | 'bs' = 'usd';
+  readonly currencies = [{ id: 'usd', label: 'USD' }, { id: 'bs', label: 'Bs' }] as const;
+
+  constructor(public money: CurrencyService) {}
 
   /** De quién copia los datos un sabor nuevo; mejor uno que se compra que una preparación. */
   get template(): InventoryItem {
@@ -84,9 +106,27 @@ export class InventoryGroupEntryModalComponent {
     return namedLines(this.newLines).length > 0 || Object.values(this.received).some(q => Number(q) > 0);
   }
 
+  /** Cuántas unidades llegaron, entre todos los sabores. */
+  private get units(): number {
+    return [...Object.values(this.received), ...namedLines(this.newLines).map(l => l.quantity)]
+      .reduce<number>((sum, q) => sum + (Number(q) || 0), 0);
+  }
+
+  /** Lo pagado, repartido por igual entre las unidades. */
+  get paid(): GroupEntry['paid'] {
+    const origUnitAmount = Number(this.total) / this.units;
+    if (!(origUnitAmount > 0) || !Number.isFinite(origUnitAmount)) return undefined;
+    return {
+      unitCostUsd: this.currency === 'bs' ? this.money.toUsd(origUnitAmount) : origUnitAmount,
+      currency: this.currency, origUnitAmount
+    };
+  }
+
   /** Qué impide guardar; '' = nada. */
   get error(): string {
     if (Object.values(this.received).some(q => Number(q) < 0)) return 'Las cantidades no pueden ser negativas';
+    if (Number(this.total) < 0) return 'Lo pagado no puede ser negativo';
+    if (this.total && !this.units) return 'Escribe cuánto llegó para repartir lo pagado';
     return flavorError(this.newLines, this.group.items);
   }
 
@@ -98,7 +138,8 @@ export class InventoryGroupEntryModalComponent {
         .map(i => ({ itemId: i.id, quantity: Number(this.received[i.id]) || 0 }))
         .filter(e => e.quantity > 0),
       newItems: toNewItems(this.newLines, { category, subcategory, unit, minQuantity, cost, yieldFactor, notes: '' }),
-      reason: this.reason.trim()
+      reason: this.reason.trim(),
+      paid: this.paid
     });
   }
 

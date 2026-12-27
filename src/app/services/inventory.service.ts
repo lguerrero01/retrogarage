@@ -162,10 +162,11 @@ export class InventoryService {
    * Entrada de varios insumos de una vez (los sabores que llegaron), todo o nada.
    * `newItems` se crean en el mismo paso, con su cantidad como primera entrada.
    */
-  addEntries(group: string, { entries, newItems, reason }: GroupEntry) {
+  addEntries(group: string, { entries, newItems, reason, paid }: GroupEntry) {
     const created = newItems.map(i => ({ id: i.id, ...toItemRow(i) }));
     return this.submitOp(`Entrada · ${group}`, 'entries',
-      { entries: entries.map(e => ({ item_id: e.itemId, quantity: e.quantity })), new_items: created, reason },
+      { entries: entries.map(e => ({ item_id: e.itemId, quantity: e.quantity })), new_items: created, reason,
+        ...(paid && { unit_cost_usd: paid.unitCostUsd, currency: paid.currency, orig_unit_amount: paid.origUnitAmount }) },
       [
         ...created.map((row): RowWrite => ({ table: 'inventory_items', type: 'insert', row, timeColumn: 'created_at' })),
         ...entries.map(e => stockEffect(e.itemId, e.quantity))

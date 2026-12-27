@@ -85,7 +85,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         '"Nuevo ítem": nombre, unidad, stock mínimo, costo y % de rendimiento (lo que se aprovecha tras la merma).',
         'Producto con varios sabores o modelos: en "Nuevo ítem" marca "Viene en varios sabores o modelos" y carga todos juntos. En la lista salen en un grupo con su total; tócalo para ver cada uno.',
         '¿Ya los tenías cargados por separado? Toca "Agrupar", marca los sabores, y revisa el nombre del grupo y de cada uno.',
-        'Cuando llega mercancía de un grupo, toca su botón "Entrada", escribe cuánto llegó de cada sabor y guarda todo junto. Lo vacío no se toca. El admin puede agregar ahí mismo un sabor nuevo; al guardar, la app pregunta si también lo pone en el menú. Si dijiste que no, el botón "Al menú" del grupo lo hace después.',
+        'Cuando llega mercancía de un grupo, toca su botón "Entrada", escribe cuánto llegó de cada sabor y guarda todo junto. Lo vacío no se toca. El admin puede poner cuánto pagó por todo: se reparte por igual y actualiza el costo. El admin puede agregar ahí mismo un sabor nuevo; al guardar, la app pregunta si también lo pone en el menú. Si dijiste que no, el botón "Al menú" del grupo lo hace después.',
         '"Registrar compra" suma stock y actualiza el costo.',
         'Preparaciones (sub-recetas, como la cebolla caramelizada): al crear el ítem marca "Es una preparación", carga los ingredientes de un lote y cuánto rinde.',
         'Cuando cocinas un lote toca "Producir lote": se descuentan los ingredientes, sube el stock de la preparación y su costo se calcula solo.',

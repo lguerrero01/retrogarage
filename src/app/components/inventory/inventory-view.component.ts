@@ -61,7 +61,7 @@ function savedView(): InventoryViewMode {
           </h1>
           <p class="text-sm text-gray-400 mt-0.5">Gestión de insumos y existencias</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button (click)="showCount = true" [disabled]="!loaded"
             class="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-4 py-2.5 rounded-xl press-effect transition-colors disabled:opacity-50">
             <lucide-icon [img]="ClipboardCheck" class="h-4 w-4"></lucide-icon>
@@ -75,7 +75,7 @@ function savedView(): InventoryViewMode {
           <button *ngIf="isAdmin" (click)="showGroup = true" [disabled]="!loaded" aria-label="Agrupar sabores"
             class="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-4 py-2.5 rounded-xl press-effect transition-colors disabled:opacity-50">
             <lucide-icon [img]="Layers" class="h-4 w-4"></lucide-icon>
-            <span class="hidden sm:inline">Agrupar</span>
+            Agrupar
           </button>
           <button *ngIf="isAdmin" (click)="openForm(null)"
             class="flex items-center gap-2 bg-brand-indigo hover:bg-brand-indigo/90 text-white font-semibold px-4 py-2.5 rounded-xl press-effect transition-colors">

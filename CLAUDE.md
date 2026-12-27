@@ -185,7 +185,7 @@ Migraciones en `supabase/migrations/`, numeradas por fase del plan POS:
 costo/rendimiento, compras, merma, packaging, deshacer merma, sub-recetas, variantes con stock, conteo físico) · `03a/b/d` (tasa, pagos, IVA) ·
 `04, 04a-e` (delivery) · `05a-f` (caja, fiado, reportes X/Z, cuentas, corregir/reabrir caja, editar/anular fiado) ·
 `07a` (roles vía `admin_list_users`/`admin_set_role` + trigger de auditoría) ·
-`07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes) · `08a` (cobrar mesa en un paso, equipo de caja) · `08b` (inventario sin internet) · `08c` (subcategoría y entrada por sabores).
+`07b` (descuentos en `payments` + trigger de auditoría) · `07c` (índices de reportes) · `08a` (cobrar mesa en un paso, equipo de caja) · `08b` (inventario sin internet) · `08c` (subcategoría y entrada por sabores) · `08d` (entrada por sabores con lo pagado).
 
 Tablas: `profiles`, `products`, `orders`, `orders_history`, `restaurant_tables`,
 `table_sessions`, `payments`, `customer_addresses`, `audit_log`,

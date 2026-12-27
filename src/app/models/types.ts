@@ -404,7 +404,10 @@ export interface InventoryGroup {
 export interface GroupEntry {
   entries: { itemId: string; quantity: number }[];
   newItems: InventoryItem[];
+  /** Motivo; si se dijo cuánto se pagó, el proveedor. */
   reason: string;
+  /** Lo pagado por unidad: además de sumar stock, actualiza el costo. Sin esto, el costo no cambia. */
+  paid?: { unitCostUsd: number; currency: 'usd' | 'bs'; origUnitAmount: number };
 }
 
 /** Para comparar nombres: "chinotto " y "Chinotto" son el mismo. */
