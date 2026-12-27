@@ -2,12 +2,13 @@ import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X, Save, Plus, Trash2, ChefHat } from 'lucide-angular';
-import { InventoryItem, RecipeIngredient, cleanRecipe, distinct, itemLabel, prepUnitCost, realUnitCost } from '../../models/types';
+import { InventoryItem, RecipeIngredient, cleanRecipe, distinct, groupMembers, itemLabel, prepUnitCost, realUnitCost, repeatedNameError } from '../../models/types';
+import { FlavorLine, InventoryFlavorLinesComponent, flavorError, namedLines, toNewItems } from './inventory-flavor-lines.component';
 
 @Component({
   selector: 'app-inventory-item-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, InventoryFlavorLinesComponent],
   template: `
     <div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-fadeIn"
          (click)="close.emit()">
@@ -21,11 +22,20 @@ import { InventoryItem, RecipeIngredient, cleanRecipe, distinct, itemLabel, prep
         </div>
 
         <form (ngSubmit)="submit()" class="p-5 space-y-4">
+          <label *ngIf="!item" class="flex items-center gap-3 rounded-xl border p-3 cursor-pointer"
+                 [class]="hasFlavors ? 'border-green-600 bg-green-50' : 'border-gray-200'">
+            <input type="checkbox" [(ngModel)]="hasFlavors" name="hasFlavors" class="h-5 w-5 accent-green-600">
+            <span>
+              <span class="block text-sm font-semibold text-gray-700">Viene en varios sabores o modelos</span>
+              <span class="block text-xs text-gray-500">Los cargas todos aquí, cada uno con su stock.</span>
+            </span>
+          </label>
+
           <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1">Nombre *</label>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">{{ hasFlavors ? 'Nombre del producto *' : 'Nombre *' }}</label>
             <input [(ngModel)]="model.name" name="name" required
               class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors"
-              placeholder="Ej. Harina de trigo">
+              [placeholder]="hasFlavors ? 'Ej. Refresco 1lt' : 'Ej. Harina de trigo'">
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -44,34 +54,41 @@ import { InventoryItem, RecipeIngredient, cleanRecipe, distinct, itemLabel, prep
             </div>
           </div>
 
-          <div>
+          <div *ngIf="hasFlavors">
+            <p class="text-sm font-semibold text-gray-700">Sabores y cuánto hay de cada uno</p>
+            <app-inventory-flavor-lines [lines]="flavors"></app-inventory-flavor-lines>
+            <p *ngIf="flavorsError" role="alert" class="text-sm text-red-600 mt-2">{{ flavorsError }}</p>
+          </div>
+
+          <div *ngIf="!hasFlavors">
             <label for="inv-subcategory" class="block text-sm font-semibold text-gray-700 mb-1">
-              Subcategoría <span class="text-gray-400 font-normal">(opcional)</span>
+              Grupo o subcategoría <span class="text-gray-400 font-normal">(opcional)</span>
             </label>
             <input [(ngModel)]="model.subcategory" id="inv-subcategory" name="subcategory" list="inv-subcategories" autocomplete="off"
               class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors"
               placeholder="Ej. Refresco 1lt">
             <datalist id="inv-subcategories"><option *ngFor="let s of subcategories" [value]="s"></option></datalist>
             <p class="text-xs text-gray-500 mt-1">
-              Junta en un grupo los sabores o modelos de un mismo producto. En Nombre va solo el sabor, p. ej. Chinotto.
+              Para que salga junto con otros sabores del mismo producto. En Nombre va solo el sabor, p. ej. Chinotto.
             </p>
+            <p *ngIf="nameError" role="alert" class="text-sm text-red-600 mt-1">{{ nameError }}</p>
           </div>
 
           <div class="grid grid-cols-2 gap-3">
-            <div *ngIf="!item">
+            <div *ngIf="!item && !hasFlavors">
               <label class="block text-sm font-semibold text-gray-700 mb-1">Cantidad inicial</label>
               <input [(ngModel)]="model.quantity" name="quantity" type="number" min="0" step="0.01"
                 class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
             </div>
-            <div [class.col-span-2]="!!item">
-              <label class="block text-sm font-semibold text-gray-700 mb-1">Stock mínimo</label>
+            <div [class.col-span-2]="!!item || hasFlavors">
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Stock mínimo{{ hasFlavors ? ' de cada sabor' : '' }}</label>
               <input [(ngModel)]="model.minQuantity" name="minQuantity" type="number" min="0" step="0.01"
                 class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
             </div>
           </div>
 
           <!-- Sub-receta -->
-          <div class="rounded-xl border p-3 space-y-3" [class]="isPrep ? 'border-brand-purple/40 bg-brand-purple/5' : 'border-gray-200'">
+          <div *ngIf="!hasFlavors" class="rounded-xl border p-3 space-y-3" [class]="isPrep ? 'border-brand-purple/40 bg-brand-purple/5' : 'border-gray-200'">
             <label class="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" [(ngModel)]="isPrep" name="isPrep" class="h-4 w-4 accent-brand-purple">
               <lucide-icon [img]="ChefHat" class="h-4 w-4 text-brand-purple"></lucide-icon>
@@ -115,7 +132,7 @@ import { InventoryItem, RecipeIngredient, cleanRecipe, distinct, itemLabel, prep
           </div>
 
           <div class="grid grid-cols-2 gap-3">
-            <div *ngIf="!isPrep">
+            <div *ngIf="!prep">
               <label class="block text-sm font-semibold text-gray-700 mb-1">Costo / {{ model.unit || 'unidad' }}</label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
@@ -123,13 +140,13 @@ import { InventoryItem, RecipeIngredient, cleanRecipe, distinct, itemLabel, prep
                   class="w-full border border-gray-300 rounded-lg pl-7 pr-3 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
               </div>
             </div>
-            <div [class.col-span-2]="isPrep">
+            <div [class.col-span-2]="prep">
               <label class="block text-sm font-semibold text-gray-700 mb-1">Rendimiento %</label>
               <input [(ngModel)]="model.yieldFactor" name="yieldFactor" type="number" min="1" max="100" step="0.5"
                 class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-brand-orange focus:border-transparent transition-colors">
             </div>
           </div>
-          <p *ngIf="!isPrep && realCost > 0" class="text-xs text-gray-500 -mt-2">
+          <p *ngIf="!prep && realCost > 0" class="text-xs text-gray-500 -mt-2">
             Costo real (con merma): <span class="font-bold text-gray-700">\${{ realCost.toFixed(4) }}</span> / {{ model.unit || 'unidad' }}
           </p>
 
@@ -161,6 +178,8 @@ export class InventoryItemFormComponent implements OnInit {
   /** Todo el inventario, para elegir los ingredientes de una preparación. */
   @Input() items: InventoryItem[] = [];
   @Output() save = new EventEmitter<Partial<InventoryItem>>();
+  /** Producto con varios sabores: se crean todos juntos. */
+  @Output() saveFlavors = new EventEmitter<InventoryItem[]>();
   @Output() close = new EventEmitter<void>();
 
   X = X;
@@ -170,6 +189,9 @@ export class InventoryItemFormComponent implements OnInit {
   ChefHat = ChefHat;
   itemLabel = itemLabel;
   @Input() saving = false;
+
+  hasFlavors = false;
+  flavors: FlavorLine[] = [{ name: '', quantity: null }, { name: '', quantity: null }];
 
   isPrep = false;
   recipe: RecipeIngredient[] = [];
@@ -191,7 +213,21 @@ export class InventoryItemFormComponent implements OnInit {
   private byId = new Map<string, InventoryItem>();
 
   get canSave(): boolean {
-    return !!this.model.name.trim() && !this.saving && (!this.isPrep || cleanRecipe(this.recipe).length > 0);
+    if (!this.model.name.trim() || this.saving) return false;
+    if (this.hasFlavors) return namedLines(this.flavors).length > 0 && !this.flavorsError;
+    return !this.nameError && (!this.isPrep || cleanRecipe(this.recipe).length > 0);
+  }
+
+  /** Lo que se crea es una preparación. */
+  get prep(): boolean { return this.isPrep && !this.hasFlavors; }
+
+  get flavorsError(): string {
+    return flavorError(this.flavors, groupMembers(this.items, { category: this.model.category, subcategory: this.model.name }));
+  }
+
+  /** Otro del mismo grupo ya se llama así. */
+  get nameError(): string {
+    return repeatedNameError([this.model.name], groupMembers(this.items, this.model).filter(i => i.id !== this.item?.id));
   }
 
   get prepCost(): number {
@@ -228,7 +264,7 @@ export class InventoryItemFormComponent implements OnInit {
 
   submit(): void {
     if (!this.canSave) return;
-    const recipe = this.isPrep ? cleanRecipe(this.recipe) : [];
+    const recipe = this.prep ? cleanRecipe(this.recipe) : [];
     const payload: Partial<InventoryItem> = {
       name: this.model.name.trim(),
       category: (this.model.category || '').trim(),
@@ -241,6 +277,10 @@ export class InventoryItemFormComponent implements OnInit {
       recipe,
       batchYield: Number(this.batchYield) || 1
     };
+    if (this.hasFlavors) {
+      this.saveFlavors.emit(toNewItems(this.flavors, { ...payload as InventoryItem, subcategory: payload.name! }));
+      return;
+    }
     // El costo de una preparación sale de su receta
     if (recipe.length) payload.cost = Math.round(this.prepCost * 1e4) / 1e4;
     if (!this.item) payload.quantity = Number(this.model.quantity) || 0;

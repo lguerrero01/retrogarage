@@ -1,14 +1,15 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, X, Plus, Trash2 } from 'lucide-angular';
+import { LucideAngularModule, X } from 'lucide-angular';
 import { GroupEntry, InventoryGroup, InventoryItem, isPrep } from '../../models/types';
+import { FlavorLine, InventoryFlavorLinesComponent, flavorError, namedLines, toNewItems } from './inventory-flavor-lines.component';
 
 /** Entrada de un grupo: cuánto llegó de cada sabor, en una sola pantalla. Lo vacío no se toca. */
 @Component({
   selector: 'app-inventory-group-entry-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, InventoryFlavorLinesComponent],
   template: `
     <div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-2 sm:p-4 animate-fadeIn">
       <form (ngSubmit)="submit()" role="dialog" aria-modal="true" aria-labelledby="group-entry-title"
@@ -36,22 +37,7 @@ import { GroupEntry, InventoryGroup, InventoryItem, isPrep } from '../../models/
           </div>
 
           <ng-container *ngIf="isAdmin">
-            <div *ngFor="let line of newLines; let i = index" class="flex items-center gap-2 py-2 border-b border-gray-100">
-              <input [(ngModel)]="line.name" [ngModelOptions]="{ standalone: true }" placeholder="Nombre del sabor"
-                [attr.aria-label]="'Nombre del sabor nuevo ' + (i + 1)"
-                class="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent">
-              <button type="button" (click)="newLines.splice(i, 1)" aria-label="Quitar sabor nuevo"
-                class="p-2 text-red-600 hover:bg-red-50 rounded-lg press-effect">
-                <lucide-icon [img]="Trash2" class="h-4 w-4"></lucide-icon>
-              </button>
-              <input type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"
-                [(ngModel)]="line.quantity" [ngModelOptions]="{ standalone: true }" [attr.aria-label]="'Cuánto llegó del sabor nuevo ' + (i + 1)"
-                class="w-24 px-2 py-2 border border-gray-300 rounded-lg text-sm text-right focus:ring-2 focus:ring-green-500 focus:border-transparent">
-            </div>
-            <button type="button" (click)="addLine()"
-              class="mt-3 w-full flex items-center justify-center gap-1.5 border border-dashed border-green-600 text-green-700 text-sm font-semibold py-2 rounded-lg press-effect hover:bg-green-50">
-              <lucide-icon [img]="Plus" class="h-4 w-4"></lucide-icon> Agregar sabor nuevo
-            </button>
+            <app-inventory-flavor-lines [lines]="newLines"></app-inventory-flavor-lines>
             <p *ngIf="newLines.length" class="text-xs text-gray-500 mt-2">
               Unidad, stock mínimo y costo se copian de "{{ template.name }}". Los puedes cambiar después en Editar.
             </p>
@@ -84,11 +70,9 @@ export class InventoryGroupEntryModalComponent {
   @Output() close = new EventEmitter<void>();
 
   X = X;
-  Plus = Plus;
-  Trash2 = Trash2;
 
   received: Record<string, number | null> = {};
-  newLines: { name: string; quantity: number | null }[] = [];
+  newLines: FlavorLine[] = [];
   reason = '';
 
   /** De quién copia los datos un sabor nuevo; mejor uno que se compra que una preparación. */
@@ -97,26 +81,13 @@ export class InventoryGroupEntryModalComponent {
   }
 
   get hasLines(): boolean {
-    return this.newLines.length > 0 || Object.values(this.received).some(q => Number(q) > 0);
+    return namedLines(this.newLines).length > 0 || Object.values(this.received).some(q => Number(q) > 0);
   }
 
   /** Qué impide guardar; '' = nada. */
   get error(): string {
-    if ([...Object.values(this.received), ...this.newLines.map(l => l.quantity)].some(q => Number(q) < 0)) {
-      return 'Las cantidades no pueden ser negativas';
-    }
-    const names = this.group.items.map(i => normalize(i.name));
-    for (const line of this.newLines) {
-      const name = normalize(line.name);
-      if (!name) return 'Escribe el nombre del sabor nuevo o quítalo';
-      if (names.includes(name)) return `"${line.name.trim()}" ya está en el grupo`;
-      names.push(name);
-    }
-    return '';
-  }
-
-  addLine(): void {
-    this.newLines.push({ name: '', quantity: null });
+    if (Object.values(this.received).some(q => Number(q) < 0)) return 'Las cantidades no pueden ser negativas';
+    return flavorError(this.newLines, this.group.items);
   }
 
   submit(): void {
@@ -126,15 +97,10 @@ export class InventoryGroupEntryModalComponent {
       entries: this.group.items
         .map(i => ({ itemId: i.id, quantity: Number(this.received[i.id]) || 0 }))
         .filter(e => e.quantity > 0),
-      newItems: this.newLines.map(l => ({
-        name: l.name.trim(), quantity: Number(l.quantity) || 0, notes: '',
-        category, subcategory, unit, minQuantity, cost, yieldFactor
-      })),
+      newItems: toNewItems(this.newLines, { category, subcategory, unit, minQuantity, cost, yieldFactor, notes: '' }),
       reason: this.reason.trim()
     });
   }
 
   trackItem(_: number, i: InventoryItem): string { return i.id; }
 }
-
-const normalize = (name: string) => name.trim().toLowerCase();

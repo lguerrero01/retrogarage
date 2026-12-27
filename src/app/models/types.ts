@@ -403,13 +403,30 @@ export interface InventoryGroup {
 /** Lo que llegó de un grupo. `newItems` son sabores que no existían: se crean con su cantidad. */
 export interface GroupEntry {
   entries: { itemId: string; quantity: number }[];
-  newItems: Omit<InventoryItem, 'id'>[];
+  newItems: InventoryItem[];
   reason: string;
 }
 
-/** Sin distinguir mayúsculas: "refresco 1LT" y "Refresco 1lt" son el mismo grupo. */
+/** Para comparar nombres: "chinotto " y "Chinotto" son el mismo. */
+export const nameKey = (name: string): string => name.trim().toLowerCase();
+
+/** Identidad de un grupo: "refresco 1LT" y "Refresco 1lt" son el mismo. */
 export function groupKey(i: Pick<InventoryItem, 'category' | 'subcategory'>): string {
-  return `${i.category}|${i.subcategory}`.toLowerCase();
+  return `${nameKey(i.category)}|${nameKey(i.subcategory)}`;
+}
+
+/** Los insumos que ya están en ese grupo; ninguno si no se dice cuál. */
+export function groupMembers(items: InventoryItem[], group: Pick<InventoryItem, 'category' | 'subcategory'>): InventoryItem[] {
+  if (!group.subcategory.trim()) return [];
+  const key = groupKey(group);
+  return items.filter(i => groupKey(i) === key);
+}
+
+/** En un grupo no se repiten nombres. Mensaje con el primero repetido, entre sí o con los que ya están; '' = ninguno. */
+export function repeatedNameError(names: string[], existing: InventoryItem[] = []): string {
+  const seen = new Set(existing.map(i => nameKey(i.name)));
+  const repeated = names.find(n => seen.size === seen.add(nameKey(n)).size);
+  return repeated ? `"${repeated.trim()}" ya está en el grupo` : '';
 }
 
 /** Cantidad con 4 decimales: evita 0.30000000000000004. */

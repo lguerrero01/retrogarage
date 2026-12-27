@@ -2,17 +2,19 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { LucideAngularModule, Plus, Search, Boxes, AlertTriangle, History, PackageX, List, LayoutGrid, ClipboardCheck, ChevronRight } from 'lucide-angular';
-import { GroupEntry, InventoryGroup, InventoryItem, InventoryMovementType, STOCK_STATUS_LABEL, StockCountChange, StockStatus, byName, distinct, groupKey, itemLabel, prepUnitCost, roundQty, stockStatus } from '../../models/types';
+import { LucideAngularModule, Plus, Search, Boxes, AlertTriangle, History, PackageX, List, LayoutGrid, ClipboardCheck, ChevronRight, Layers, UtensilsCrossed } from 'lucide-angular';
+import { GroupEntry, InventoryGroup, InventoryItem, InventoryMovementType, STOCK_STATUS_LABEL, StockCountChange, StockStatus, byName, distinct, groupKey, groupMembers, itemLabel, prepUnitCost, roundQty, stockStatus } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
 import { CurrencyService } from '../../services/currency.service';
 import { AuthService } from '../../services/auth.service';
+import { MenuVariantsService } from '../../services/menu-variants.service';
 import { OutboxService } from '../../services/outbox.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { InventoryItemCardComponent } from './inventory-item-card.component';
 import { InventoryItemFormComponent } from './inventory-item-form.component';
 import { InventoryGroupEntryModalComponent } from './inventory-group-entry-modal.component';
+import { InventoryGroupModalComponent, NewGroup } from './inventory-group-modal.component';
 import { InventoryMovementModalComponent } from './inventory-movement-modal.component';
 import { InventoryPurchaseModalComponent } from './inventory-purchase-modal.component';
 import { InventoryProduceModalComponent } from './inventory-produce-modal.component';
@@ -44,7 +46,7 @@ function savedView(): InventoryViewMode {
   imports: [
     CommonModule, FormsModule, LucideAngularModule,
     InventoryItemCardComponent, InventoryItemFormComponent,
-    InventoryGroupEntryModalComponent, InventoryMovementModalComponent, InventoryPurchaseModalComponent, InventoryProduceModalComponent,
+    InventoryGroupEntryModalComponent, InventoryGroupModalComponent, InventoryMovementModalComponent, InventoryPurchaseModalComponent, InventoryProduceModalComponent,
     InventoryHistoryComponent, InventoryCountModalComponent, SkeletonCardComponent
   ],
   template: `
@@ -69,6 +71,11 @@ function savedView(): InventoryViewMode {
             class="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-4 py-2.5 rounded-xl press-effect transition-colors">
             <lucide-icon [img]="History" class="h-4 w-4"></lucide-icon>
             <span class="hidden sm:inline">Historial</span>
+          </button>
+          <button *ngIf="isAdmin" (click)="showGroup = true" [disabled]="!loaded" aria-label="Agrupar sabores"
+            class="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-4 py-2.5 rounded-xl press-effect transition-colors disabled:opacity-50">
+            <lucide-icon [img]="Layers" class="h-4 w-4"></lucide-icon>
+            <span class="hidden sm:inline">Agrupar</span>
           </button>
           <button *ngIf="isAdmin" (click)="openForm(null)"
             class="flex items-center gap-2 bg-brand-indigo hover:bg-brand-indigo/90 text-white font-semibold px-4 py-2.5 rounded-xl press-effect transition-colors">
@@ -159,6 +166,10 @@ function savedView(): InventoryViewMode {
                 <span *ngIf="groupAlert(group) as alert" class="block text-xs font-bold text-red-600">{{ alert }}</span>
               </span>
             </button>
+            <button *ngIf="isAdmin" type="button" (click)="offerInMenu(group.items)" [attr.aria-label]="'Poner en el menú: ' + group.name" title="Poner en el menú"
+              class="flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold px-3 py-2 rounded-xl press-effect transition-colors">
+              <lucide-icon [img]="UtensilsCrossed" class="h-4 w-4"></lucide-icon> <span class="hidden sm:inline">Al menú</span>
+            </button>
             <button type="button" (click)="entryGroup = group" [attr.aria-label]="'Entrada de ' + group.name"
               class="flex items-center gap-1.5 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold px-3 py-2 rounded-xl press-effect transition-colors">
               <lucide-icon [img]="Plus" class="h-4 w-4"></lucide-icon> Entrada
@@ -186,6 +197,7 @@ function savedView(): InventoryViewMode {
       [item]="editing"
       [items]="items"
       (save)="saveItem($event)"
+      (saveFlavors)="saveNewGroup($event)"
       (close)="showForm = false">
     </app-inventory-item-form>
 
@@ -216,6 +228,12 @@ function savedView(): InventoryViewMode {
       (close)="produceItem = null">
     </app-inventory-produce-modal>
 
+    <app-inventory-group-modal [saving]="saving" *ngIf="showGroup"
+      [items]="items"
+      (group)="saveGrouping($event)"
+      (close)="showGroup = false">
+    </app-inventory-group-modal>
+
     <app-inventory-count-modal *ngIf="showCount"
       [items]="items"
       (done)="onCountDone($event)"
@@ -239,6 +257,8 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   LayoutGrid = LayoutGrid;
   ClipboardCheck = ClipboardCheck;
   ChevronRight = ChevronRight;
+  Layers = Layers;
+  UtensilsCrossed = UtensilsCrossed;
 
   items: InventoryItem[] = [];
   /** Lo que se ve: `items` filtrados y agrupados. Se recalcula en refresh(). */
@@ -263,6 +283,7 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   purchaseItem: InventoryItem | null = null;
   produceItem: InventoryItem | null = null;
 
+  showGroup = false;
   showCount = false;
   showHistory = false;
   historyItem: InventoryItem | null = null;
@@ -277,7 +298,8 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     private toast: ToastService,
     private confirm: ConfirmDialogService,
     private currency: CurrencyService,
-    private outbox: OutboxService
+    private outbox: OutboxService,
+    private menuVariants: MenuVariantsService
   ) {}
 
   ngOnInit(): void {
@@ -414,7 +436,12 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     const saved = await this.save(
       () => item ? this.inventory.updateItem(item, payload) : this.inventory.createItem(payload as Omit<InventoryItem, 'id'>),
       item ? 'Ítem actualizado' : 'Ítem creado', 'No se pudo guardar');
-    if (saved) this.showForm = false;
+    if (!saved) return;
+    this.showForm = false;
+    if (!item && payload.subcategory) {
+      const created = groupMembers(this.items, payload as InventoryItem).filter(i => i.name === payload.name);
+      await this.offerInMenu(created);
+    }
   }
 
   openMovement(item: InventoryItem, type: 'entrada' | 'salida'): void {
@@ -440,7 +467,64 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     const saved = await this.save(
       () => this.inventory.addEntries(group.name, ev),
       `Entrada registrada · ${group.name}`, 'No se pudo registrar la entrada');
-    if (saved) this.entryGroup = null;
+    if (!saved) return;
+    this.entryGroup = null;
+    await this.offerInMenu(ev.newItems);
+  }
+
+  /** Producto nuevo con todos sus sabores. */
+  async saveNewGroup(newItems: InventoryItem[]): Promise<void> {
+    const name = newItems[0].subcategory;
+    const saved = await this.save(
+      () => this.inventory.addEntries(name, { entries: [], newItems, reason: 'Carga inicial' }),
+      `${name} creado con sus sabores`, 'No se pudo guardar');
+    if (!saved) return;
+    this.showForm = false;
+    this.openGroups.add(groupKey(newItems[0]));
+    await this.offerInMenu(newItems);
+  }
+
+  async saveGrouping({ name, category, members }: NewGroup): Promise<void> {
+    const saved = await this.save(
+      () => this.inventory.groupItems(name, category, members), `Agrupados en ${name}`, 'No se pudo agrupar');
+    if (!saved) return;
+    this.showGroup = false;
+    this.openGroups.add(groupKey({ category, subcategory: name }));
+  }
+
+  /**
+   * Un sabor no se puede vender hasta que está en el menú: ofrece poner estos
+   * (de un mismo grupo) junto a los que ya se venden.
+   */
+  async offerInMenu(items: InventoryItem[]): Promise<void> {
+    if (!items.length) return;
+    const manually = 'Agrégalo en Admin, en las opciones del producto';
+    if (this.outbox.blocked(items[0].id, 'Sin internet: cuando vuelva, toca "Al menú" en el grupo para venderlo')) return;
+    try {
+      const found = await this.menuVariants.findTargets(groupMembers(this.items, items[0]), items);
+      if (!found.length) {
+        this.toast.info(`${items[0].subcategory} todavía no se vende en el menú. ${manually}.`, 8000);
+        return;
+      }
+      const targets = found.filter(t => t.missing.length);
+      if (!targets.length) {
+        this.toast.info(`${items[0].subcategory}: todos los sabores ya están en el menú`);
+        return;
+      }
+      const lines = targets.map(({ product, group, sibling, missing }) =>
+        `${missing.map(i => i.name).join(', ')} en "${product.name}" (${group.name}${sibling.price ? `, +$${sibling.price}` : ''})`);
+      const ok = await this.confirm.confirm({
+        title: '¿Venderlo en el menú?',
+        message: `Se agrega ${lines.join(' y ')}, igual que los otros sabores.`,
+        confirmText: 'Agregar al menú',
+        cancelText: 'Ahora no'
+      });
+      if (!ok) return;
+      await this.menuVariants.addMissing(targets);
+      this.toast.success('Listo: ya se puede vender');
+    } catch {
+      this.toast.error(`El menú no se pudo actualizar. ${manually}.`, 8000);
+    }
   }
 
   async savePurchase(ev: { supplier: string; quantity: number; unitCostUsd: number; currency: 'usd' | 'bs'; origAmount: number }): Promise<void> {

@@ -125,13 +125,25 @@ export class InventoryService {
 
   /** Manda solo lo que cambió: enviado tarde, no pisa el costo que dejó una compra. */
   async updateItem(item: InventoryItem, changes: Partial<InventoryItem>) {
-    const before = toItemRow(item);
-    const changed = Object.entries(toItemRow(changes))
-      .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k as keyof DbItem]));
-    if (!changed.length) return 'sent';
-    return this.outbox.submit(`Editar · ${itemLabel(item)}`, [{
-      table: 'inventory_items', type: 'update', row: { id: item.id, ...Object.fromEntries(changed) }
-    }]);
+    return this.submitChanges(`Editar · ${itemLabel(item)}`, [{ item, changes }]);
+  }
+
+  /** Junta insumos que ya existen en una subcategoría. */
+  async groupItems(subcategory: string, category: string, members: { item: InventoryItem; name: string }[]) {
+    return this.submitChanges(`Agrupar · ${subcategory}`,
+      members.map(({ item, name }) => ({ item, changes: { name, category, subcategory } })));
+  }
+
+  private async submitChanges(label: string, edits: { item: InventoryItem; changes: Partial<InventoryItem> }[]) {
+    const writes = edits.flatMap(({ item, changes }) => {
+      const before = toItemRow(item);
+      const changed = Object.entries(toItemRow(changes))
+        .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k as keyof DbItem]));
+      return changed.length
+        ? [{ table: 'inventory_items' as const, type: 'update' as const, row: { id: item.id, ...Object.fromEntries(changed) } }]
+        : [];
+    });
+    return writes.length ? this.outbox.submit(label, writes) : 'sent';
   }
 
   async deleteItem(id: string): Promise<void> {
@@ -151,7 +163,7 @@ export class InventoryService {
    * `newItems` se crean en el mismo paso, con su cantidad como primera entrada.
    */
   addEntries(group: string, { entries, newItems, reason }: GroupEntry) {
-    const created = newItems.map(i => ({ id: crypto.randomUUID() as string, ...toItemRow(i) }));
+    const created = newItems.map(i => ({ id: i.id, ...toItemRow(i) }));
     return this.submitOp(`Entrada · ${group}`, 'entries',
       { entries: entries.map(e => ({ item_id: e.itemId, quantity: e.quantity })), new_items: created, reason },
       [
