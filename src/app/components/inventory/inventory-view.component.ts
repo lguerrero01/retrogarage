@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { LucideAngularModule, Plus, Search, Boxes, AlertTriangle, History, PackageX, List, LayoutGrid, ClipboardCheck, ChevronRight, Layers, UtensilsCrossed } from 'lucide-angular';
-import { GroupEntry, InventoryGroup, InventoryItem, InventoryMovementType, STOCK_STATUS_LABEL, StockCountChange, StockStatus, byName, distinct, groupKey, groupMembers, itemLabel, prepUnitCost, roundQty, stockStatus } from '../../models/types';
+import { GroupEntry, InventoryGroup, InventoryItem, InventoryMovementType, STOCK_STATUS_LABEL, StockCountChange, StockStatus, byName, distinct, groupKey, groupMembers, hasCost, itemLabel, prepUnitCost, roundQty, stockStatus, stockValue } from '../../models/types';
 import { InventoryService } from '../../services/inventory.service';
 import { CurrencyService } from '../../services/currency.service';
 import { AuthService } from '../../services/auth.service';
@@ -85,8 +85,18 @@ function savedView(): InventoryViewMode {
         </div>
       </div>
 
+      <!-- Dinero invertido en todo el inventario, sin importar los filtros -->
+      <div *ngIf="isAdmin && loaded" class="mt-6 bg-white rounded-2xl shadow p-4 animate-fadeInUp stagger-1">
+        <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Total en inventario</p>
+        <p class="text-3xl font-extrabold text-gray-900 mt-1 tabular-nums">\${{ totalValue | number:'1.2-2' }}</p>
+        <p class="text-xs text-gray-400 mt-0.5">Existencias a precio de costo</p>
+        <p *ngIf="uncostedCount" class="text-xs text-brand-orange mt-0.5">
+          Ítems con stock sin costo (no suman): {{ uncostedCount }}
+        </p>
+      </div>
+
       <!-- KPIs: tocar uno filtra la lista -->
-      <div class="grid grid-cols-3 gap-3 mt-6 animate-fadeInUp stagger-1">
+      <div class="grid grid-cols-3 gap-3 mt-3 animate-fadeInUp stagger-1">
         <button (click)="toggleStatus('')" [class]="kpiClass('')"
           class="text-left bg-white rounded-2xl shadow p-4 press-effect transition-all">
           <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Ítems</p>
@@ -264,6 +274,9 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
   /** Lo que se ve: `items` filtrados y agrupados. Se recalcula en refresh(). */
   blocks: InventoryBlock[] = [];
   loaded = false;
+  totalValue = 0;
+  /** Con stock pero sin costo: faltan en el total. */
+  uncostedCount = 0;
   isAdmin = false;
 
   search = '';
@@ -306,7 +319,12 @@ export class InventoryViewComponent implements OnInit, OnDestroy {
     this.isAdmin = this.auth.canAccessAdmin();
     this.currency.ensureLoaded();
     this.inventory.start();
-    this.subs.push(this.inventory.items$.subscribe(i => { this.items = i; this.refresh(); }));
+    this.subs.push(this.inventory.items$.subscribe(items => {
+      this.items = items;
+      this.totalValue = items.reduce((sum, i) => sum + stockValue(i), 0);
+      this.uncostedCount = items.filter(i => i.quantity > 0 && !hasCost(i)).length;
+      this.refresh();
+    }));
     this.subs.push(this.inventory.loaded$.subscribe(l => (this.loaded = l)));
   }
 

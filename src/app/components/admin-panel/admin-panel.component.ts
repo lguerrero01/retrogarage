@@ -14,7 +14,7 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { SkeletonCardComponent } from '../skeleton/skeleton-card.component';
 import { LandingConfigComponent } from '../landing-config/landing-config.component';
 import { supabase } from '../../config/supabase.client';
-import { MenuItem, ModifierGroup, ModifierOption, RecipeIngredient, InventoryItem, recipeCost, cleanRecipe, itemLabel } from '../../models/types';
+import { MenuItem, ModifierGroup, ModifierOption, RecipeIngredient, InventoryItem, ProductMargin, productMargin, cleanRecipe, itemLabel } from '../../models/types';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -90,6 +90,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
   ) {}
 
   inventoryItems: InventoryItem[] = [];
+  private inventoryById = new Map<string, InventoryItem>();
   itemLabel = itemLabel;
 
   // Editor de empaque (delivery)
@@ -111,7 +112,7 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
   }
 
   onPackagingItemChange(row: { itemId: string; itemName: string }) {
-    const it = this.inventoryItems.find(x => x.id === row.itemId);
+    const it = this.inventoryById.get(row.itemId);
     if (it) row.itemName = itemLabel(it);
   }
 
@@ -156,7 +157,10 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.configService.load().catch(() => {});
     this.inventory.start();
-    this.subs.push(this.inventory.items$.subscribe(i => (this.inventoryItems = i)));
+    this.subs.push(this.inventory.items$.subscribe(items => {
+      this.inventoryItems = items;
+      this.inventoryById = new Map(items.map(i => [i.id, i]));
+    }));
     this.subs.push(this.appService.loadingMenu$.subscribe(l => this.isLoading = l));
 
     this.subs.push(this.appService.menuItems$.subscribe(items => {
@@ -415,17 +419,13 @@ export class AdminPanelComponent implements OnInit, OnDestroy {
   }
 
   onRecipeItemChange(ing: RecipeIngredient) {
-    const it = this.inventoryItems.find(x => x.id === ing.itemId);
+    const it = this.inventoryById.get(ing.itemId);
     if (it) { ing.itemName = itemLabel(it); ing.unit = it.unit; }
   }
 
-  /** Costo estimado del producto según su receta. */
-  get productCost(): number {
-    return recipeCost(this.formData.recipe, new Map(this.inventoryItems.map(i => [i.id, i])));
-  }
-
-  get productMargin(): number {
-    return (Number(this.formData.price) || 0) - this.productCost;
+  /** Costo y ganancia por unidad, en vivo mientras se edita; null sin receta. */
+  marginOf(product: Partial<MenuItem>): ProductMargin | null {
+    return product.recipe?.length ? productMargin(product.price, product.recipe, this.inventoryById) : null;
   }
 
   async toggleAvailability(item: MenuItem) {

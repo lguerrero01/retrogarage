@@ -569,13 +569,18 @@
               </button>
             </div>
 
-            <!-- Costo estimado del producto (food cost) -->
-            <div *ngIf="recipe.length > 0" class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm bg-gray-50 rounded-lg px-3 py-2">
-              <span class="text-gray-500">Costo: <span class="font-bold text-gray-800">${{ productCost.toFixed(2) }}</span></span>
-              <span class="text-gray-500">Margen: <span class="font-bold" [class]="productMargin >= 0 ? 'text-emerald-600' : 'text-red-600'">${{ productMargin.toFixed(2) }}</span></span>
-              <span *ngIf="formData.price && productCost > 0" class="text-gray-400 text-xs">
-                ({{ ((productCost / (formData.price || 1)) * 100).toFixed(0) }}% food cost)
-              </span>
+            <!-- Ganancia por unidad, en vivo; pegada abajo para verla mientras se agregan insumos -->
+            <div *ngIf="marginOf(formData) as m" class="sticky bottom-0 mt-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500">
+                <span>Costo: <span class="font-bold text-gray-800">${{ m.cost.toFixed(2) }}</span></span>
+                <span *ngIf="m.pct !== null; else noPrice">
+                  Ganancia: <span class="text-base"><ng-container *ngTemplateOutlet="profit; context: { $implicit: m }"></ng-container></span>
+                </span>
+                <ng-template #noPrice><span class="text-xs">Pon el precio para ver la ganancia</span></ng-template>
+              </div>
+              <p *ngIf="m.uncosted.length" class="text-xs text-brand-orange mt-1">
+                Sin costo en Inventario: {{ m.uncosted.join(', ') }}. La ganancia real es menor.
+              </p>
             </div>
           </div>
 
@@ -672,6 +677,14 @@
           </div>
           <p class="text-gray-600 text-sm mb-4 line-clamp-2">{{item.description}}</p>
 
+          <p *ngIf="marginOf(item) as m" class="text-xs text-gray-500 mb-4">
+            Costo ${{ m.cost.toFixed(2) }}
+            <span *ngIf="m.pct !== null"> · Ganancia
+              <span class="text-sm"><ng-container *ngTemplateOutlet="profit; context: { $implicit: m }"></ng-container></span>
+            </span>
+            <span *ngIf="m.uncosted.length" class="block text-brand-orange">Faltan costos de insumos</span>
+          </p>
+
           <div *ngIf="item.customizable && item.ingredients?.length" class="mb-4">
             <p class="text-xs text-gray-500 mb-1">Ingredientes:</p>
             <div class="flex flex-wrap gap-1">
@@ -721,6 +734,11 @@
     </div>
   </div>
 </div>
+
+<!-- Ganancia de un producto: "$5.20 · 65%" -->
+<ng-template #profit let-m>
+  <span class="font-bold" [class]="m.profit >= 0 ? 'text-emerald-600' : 'text-red-600'">{{ m.profit | currency:'USD':'symbol':'1.2-2' }} · {{ m.pct.toFixed(0) }}%</span>
+</ng-template>
 
 <!-- Landing Config Modal -->
 <app-landing-config *ngIf="showLandingConfig" (close)="showLandingConfig = false"></app-landing-config>

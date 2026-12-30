@@ -498,3 +498,36 @@ export function recipeCost(recipe: RecipeIngredient[] | null | undefined, itemsB
     return it ? sum + (Number(r.qty) || 0) * realUnitCost(it) : sum;
   }, 0);
 }
+
+/** Sin costo cargado, un insumo no suma en los totales ni en las recetas. */
+export const hasCost = (i: Pick<InventoryItem, 'cost'> | undefined): boolean => (Number(i?.cost) || 0) > 0;
+
+/** Dinero invertido en lo que hay de un insumo. Un stock negativo (se vendió sin cargar) no resta. */
+export function stockValue(i: Pick<InventoryItem, 'quantity' | 'cost'>): number {
+  return Math.max(0, Number(i.quantity) || 0) * (Number(i.cost) || 0);
+}
+
+/** Margen en % sobre la venta; null si no hay venta. */
+export function marginPct(revenue: number, cost: number): number | null {
+  return revenue > 0 ? (1 - cost / revenue) * 100 : null;
+}
+
+export interface ProductMargin {
+  cost: number;
+  profit: number;
+  pct: number | null;
+  /** Insumos de la receta sin costo cargado: la ganancia real es menor. */
+  uncosted: string[];
+}
+
+/** Ganancia de una unidad del producto según su precio y su receta. */
+export function productMargin(price: number | undefined, recipe: RecipeIngredient[], itemsById: Map<string, InventoryItem>): ProductMargin {
+  const sale = Number(price) || 0;
+  const cost = recipeCost(recipe, itemsById);
+  return {
+    cost,
+    profit: sale - cost,
+    pct: marginPct(sale, cost),
+    uncosted: recipe.filter(r => r.itemId && !hasCost(itemsById.get(r.itemId))).map(r => r.itemName)
+  };
+}

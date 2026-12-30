@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { supabase } from '../config/supabase.client';
 import { cachedQuery } from '../offline/cached-query';
-import { PaymentEntry, RecipeIngredient, recipeCost } from '../models/types';
+import { PaymentEntry, RecipeIngredient, marginPct, recipeCost } from '../models/types';
 import { dayKey, startOfDay } from '../utils/date';
 import { UserAdminService } from './user-admin.service';
 
@@ -214,7 +214,6 @@ function chunks<T>(xs: T[], n: number): T[][] {
   return out;
 }
 
-function marginPct(revenue: number, cost: number): number | null { return revenue > 0 ? (1 - cost / revenue) * 100 : null; }
 function bump(m: Map<string, NamedAmount>, key: string, amount: number) {
   const r = m.get(key) ?? { key, amount: 0, count: 0 };
   r.amount += amount; r.count++; m.set(key, r);

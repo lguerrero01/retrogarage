@@ -95,7 +95,8 @@ export const HELP_GROUPS: HelpGroup[] = [
         '"Historial" muestra cada movimiento con fecha y responsable.',
         'Si una merma se cargó por error, en "Historial" toca "Deshacer": el stock vuelve y queda en auditoría.',
       ],
-      tips: ['Las recetas se cargan en Admin, al editar cada producto. Con ellas ves costo y margen.',
+      tips: ['Las recetas se cargan en Admin, al editar cada producto. Con ellas ves el costo y la ganancia de cada producto.',
+        'El admin ve arriba el "Total en inventario": el dinero que hay en existencias, a precio de costo. Los ítems sin costo no suman.',
         'Una preparación se usa en la receta de un producto como cualquier otro insumo.',
         'Si se corta internet puedes seguir cargando entradas, mermas, compras, lotes e ítems: se guardan en el equipo y salen solos al volver. No los cargues de nuevo.',
         'Conteo, ajuste, eliminar y deshacer una merma necesitan internet. Si se corta durante un conteo, deja la ventana abierta y aplícalo cuando vuelva.'] },
@@ -168,7 +169,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       summary: 'Configuración del menú y del negocio.',
       steps: [
         '"Agregar producto": nombre, precio, foto, categoría, ingredientes, opciones con precio extra y receta (insumos que consume).',
-        'Con la receta cargada, el formulario muestra costo y margen del producto.',
+        'Mientras agregas insumos a la receta, el formulario muestra el costo y la ganancia del producto, en $ y en %. También sale en la tarjeta de cada producto.',
         'Variantes con stock propio (sabores de refresco, modelos de sticker): en Inventario carga los sabores en un grupo. Aquí crea un producto, p. ej. "Refresco 1lt", con un grupo obligatorio "Sabor" y en cada opción elige en "Descuenta" su insumo. Al vender se descuenta el sabor elegido.',
         'Categorías, Empaque (envases para delivery) y Landing (la portada pública).',
         'Tasa del día: Bs por $; se usa en todos los cobros y tickets.',
